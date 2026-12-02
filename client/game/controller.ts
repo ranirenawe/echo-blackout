@@ -8,12 +8,13 @@ import { QUEUES, TIER_COLOR, tierOf } from '../../shared/config/queues';
 import type { SimEvent } from '../../shared/events';
 import { afterRound, createMatch, finishMatch } from '../../shared/sim/match';
 import { who } from '../../shared/sim/names';
+import { computeRewards } from '../../shared/sim/rewards';
 import { tick } from '../../shared/sim/tick';
 import { choosePick, echoCount, MAX_ECHOES, resolvePickPhase } from '../../shared/sim/upgrades';
 import { xpNeed } from '../../shared/stats';
 import type { Game, Input, RankedQueue } from '../../shared/types';
 import { $ } from '../core/dom';
-import { PROFILE, saveProfile } from '../core/profile';
+import { applyRewards, PROFILE, saveProfile } from '../core/profile';
 import { playerInput, setLightOn } from '../input/keyboard';
 import { releaseMouse } from '../input/pointer';
 import { resize } from '../render/canvas';
@@ -86,35 +87,28 @@ function showPick(){
 const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
 function showEnd(){
   releaseMouse();
-  const ff = !!G.forfeit, boosted = PROFILE.boost > 0, sc = G.score;
-  let xp, coins, title, scoreText;
+  const ff = !!G.forfeit, sc = G.score;
+  const r = computeRewards(G, 0, { boost: PROFILE.boost });
+  const rq = G.queue as RankedQueue, rpBefore = G.ranked ? PROFILE.rp[rq] : 0;
+  const { levelsGained: ups, gemsGained: gems } = applyRewards(PROFILE, r, G.queue);
+  saveProfile();
+  let title, scoreText, rankLine = '';
   if (G.mode === 'arena'){
-    const place = ff ? sc.length : 1 + sc.filter((k, i) => i !== 0 && k > sc[0]).length;
-    xp = [70, 45, 30, 30][place - 1] + (ff ? 0 : sc[0] * 5); coins = [50, 30, 20, 20][place - 1] + (ff ? 0 : sc[0] * 3);
-    title = ff ? '<span class="b">Surrendered</span>' : place === 1 ? '<span class="a">1st place</span>' : `<span class="b">${ordinal(place)} place</span>`;
+    title = ff ? '<span class="b">Surrendered</span>' : r.place === 1 ? '<span class="a">1st place</span>' : `<span class="b">${ordinal(r.place ?? 4)} place</span>`;
     scoreText = sc.map((k, i) => [k, i]).sort((a, b) => b[0] - a[0]).map(([k, i]) => `${G.slots[i].name} ${k}`).join(' · ');
   } else {
-    const [p, b] = sc, win = !ff && p > b, draw = !ff && p === b;
-    xp = (win ? 70 : draw ? 45 : 30) + (ff ? 0 : p * 15); coins = (win ? 50 : draw ? 30 : 20) + (ff ? 0 : p * 10);
-    title = ff ? '<span class="b">Surrendered</span>' : win ? '<span class="a">Victory</span>' : draw ? 'Draw' : '<span class="b">Defeat</span>';
+    const [p, b] = sc;
+    title = ff ? '<span class="b">Surrendered</span>' : r.result === 'win' ? '<span class="a">Victory</span>' : r.result === 'draw' ? 'Draw' : '<span class="b">Defeat</span>';
     scoreText = G.size > 1 ? `YOUR TEAM ${p} — ${b} ENEMY` : `YOU ${p} — ${b} BOT`;
     if (G.ranked){
-      const rq = G.queue as RankedQueue, before = PROFILE.rp[rq], t0 = tierOf(before);
-      const delta = win ? 25 : draw ? 0 : -18;
-      PROFILE.rp[rq] = Math.max(0, before + delta);
-      const t1 = tierOf(PROFILE.rp[rq]);
-      G.rankLine = `<div style="color:${TIER_COLOR[t1.i]}">${QUEUES[G.queue].name} rank: ${t1.name} · ${PROFILE.rp[rq]} RP (${delta >= 0 ? '+' : ''}${delta})${t1.i > t0.i ? ' · PROMOTED!' : t1.i < t0.i ? ' · demoted' : ''}</div>`;
+      const t0 = tierOf(rpBefore), t1 = tierOf(PROFILE.rp[rq]), d = r.rpDelta;
+      rankLine = `<div style="color:${TIER_COLOR[t1.i]}">${QUEUES[G.queue].name} rank: ${t1.name} · ${PROFILE.rp[rq]} RP (${d >= 0 ? '+' : ''}${d})${t1.i > t0.i ? ' · PROMOTED!' : t1.i < t0.i ? ' · demoted' : ''}</div>`;
     }
   }
-  if (boosted){ xp *= 2; PROFILE.boost--; }
-  PROFILE.xp += xp; PROFILE.coins += coins;
-  let ups = 0, gems = 0;
-  while (PROFILE.xp >= xpNeed(PROFILE.level)){ PROFILE.xp -= xpNeed(PROFILE.level); PROFILE.level++; PROFILE.sp++; ups++; if (PROFILE.level % 10 === 0){ PROFILE.gems++; gems++; } }
-  saveProfile();
   $('endTitle').innerHTML = title;
   $('endScore').textContent = scoreText;
-  $('endRewards').innerHTML = `<div>+${xp} XP${boosted ? ' (2× boost)' : ''} &nbsp; <span class="gold">+${coins} coins</span>${gems ? ` &nbsp; <span class="gem">+${gems} gem</span>` : ''}</div>` +
-    (G.rankLine || '') + (ups ? `<div class="gold">LEVEL UP! You're level ${PROFILE.level} · +${ups} upgrade pick${ups > 1 ? 's' : ''} in the skill tree</div>` : `<div class="mut">${PROFILE.xp}/${xpNeed(PROFILE.level)} XP to level ${PROFILE.level + 1}</div>`);
+  $('endRewards').innerHTML = `<div>+${r.xp} XP${r.boostUsed ? ' (2× boost)' : ''} &nbsp; <span class="gold">+${r.coins} coins</span>${gems ? ` &nbsp; <span class="gem">+${gems} gem</span>` : ''}</div>` +
+    rankLine + (ups ? `<div class="gold">LEVEL UP! You're level ${PROFILE.level} · +${ups} upgrade pick${ups > 1 ? 's' : ''} in the skill tree</div>` : `<div class="mut">${PROFILE.xp}/${xpNeed(PROFILE.level)} XP to level ${PROFILE.level + 1}</div>`);
   $('end').classList.remove('hidden');
-  ambientStop(); sfxNow(G.forfeit ? 'lose' : (G.mode === 'arena' ? (1 + sc.filter((k, i) => i && k > sc[0]).length === 1) : sc[0] > sc[1]) ? 'win' : 'lose');
+  ambientStop(); sfxNow(!ff && r.result === 'win' ? 'win' : 'lose');
 }

@@ -146,7 +146,7 @@ export interface Game {
   snaps: Snapshot[]; replayPos: number; replayHold: number; rewindT: number;
   /** Pick phase: cards offered to each human slot, and the name each one picked. */
   offers: Record<number, Upgrade[]>; picked: Record<number, string>;
-  lastPicks: string[] | null; rankLine?: string;
+  lastPicks: string[] | null;
   // per-tick cache for "can this team see that point"
   seeCache?: Map<string, boolean>; seeTick?: number;
 }
