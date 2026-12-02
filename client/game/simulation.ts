@@ -24,7 +24,7 @@ export function stepEntity(e: Entity, inp: Input){
   if (!e.sneak && e.moving){ e.stepAcc = (e.stepAcc || 0) + Math.hypot(mx, my) * sp; if (e.stepAcc > 34){ e.stepAcc = 0; sfx('step', e.x, e.y, {vol: e.isEcho ? 0.25 : e === G.player ? 0.35 : 0.8, maxD: 520}); } }
   if (e.hitT > 0) e.hitT--;
   if (e.phaseT > 0) e.phaseT--;
-  collide(e);
+  collide(G.world, e);
   e.hist.push([e.x, e.y]); if (e.hist.length > 180) e.hist.shift();
   e.ang = inp.aim; e.light = inp.light !== false;
   if (e.cd > 0) e.cd--;
@@ -37,8 +37,8 @@ export function stepEntity(e: Entity, inp: Input){
   if (inp.shoot && e.cd === 0){
     e.cd = st.cd; e.flash = st.flashT; e.fx.cloak = 0;
     let angs;
-    if (st.pellets > 1){ angs = []; const n = st.pellets + (e.fx.multi > 0 ? 2 : 0); for (let i = 0; i < n; i++) angs.push(e.ang + (Math.random()-0.5)*st.spread); }
-    else angs = (e.fx.multi > 0 ? [e.ang - 0.09, e.ang + 0.09] : [e.ang]).map(a => a + (Math.random()-0.5)*st.spread);
+    if (st.pellets > 1){ angs = []; const n = st.pellets + (e.fx.multi > 0 ? 2 : 0); for (let i = 0; i < n; i++) angs.push(e.ang + (G.rng()-0.5)*st.spread); }
+    else angs = (e.fx.multi > 0 ? [e.ang - 0.09, e.ang + 0.09] : [e.ang]).map(a => a + (G.rng()-0.5)*st.spread);
     const ml = (12 + (GUN_LEN[st.gunId] || 10)) * 1.2, mx0 = e.x + Math.cos(e.ang)*ml, my0 = e.y + Math.sin(e.ang)*ml;
     cone(mx0, my0, e.ang, 4, '#ffd27a', 4, 10, 1.6, 0.6); smoke(mx0, my0, 2);
     sfx('shot', e.x, e.y, {gun: st.gunId, vol: e.isEcho ? 0.55 : 1, maxD: 1100});
@@ -53,7 +53,7 @@ export function stepEntity(e: Entity, inp: Input){
 export function stepDecoys(){
   for (const d of G.decoys){
     if (!d.alive) continue;
-    d.x += d.dx * d.stats.speed; d.y += d.dy * d.stats.speed; d.walk = (d.walk || 0) + d.stats.speed; collide(d);
+    d.x += d.dx * d.stats.speed; d.y += d.dy * d.stats.speed; d.walk = (d.walk || 0) + d.stats.speed; collide(G.world, d);
     if (--d.t <= 0) d.alive = false;
   }
   G.decoys = G.decoys.filter(d => d.alive);
@@ -63,7 +63,7 @@ export function stepBullets(){
   G.bullets = G.bullets.filter(b => {
     for (let k = 0; k < 3; k++){
       b.x += b.vx/3; b.y += b.vy/3;
-      if (inWall(b.x, b.y)){ const bx = b.x - b.vx/3, by = b.y - b.vy/3; cone(bx, by, Math.atan2(-b.vy, -b.vx), 6, '#ffb347', 3.5, 14, 1.4, 1.6); smoke(bx, by, 1); if (Math.random() < 0.6) sfx('wall', bx, by, {vol: 0.6, maxD: 600}); return false; }
+      if (inWall(G.world, b.x, b.y)){ const bx = b.x - b.vx/3, by = b.y - b.vy/3; cone(bx, by, Math.atan2(-b.vy, -b.vx), 6, '#ffb347', 3.5, 14, 1.4, 1.6); smoke(bx, by, 1); if (G.rng() < 0.6) sfx('wall', bx, by, {vol: 0.6, maxD: 600}); return false; }
       for (const e of all){
         if (!e.alive || e.team === b.team) continue;
         if (Math.hypot(e.x-b.x, e.y-b.y) > R) continue;

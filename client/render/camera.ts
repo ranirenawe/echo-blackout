@@ -3,7 +3,7 @@
  */
 import { G } from '../game/match';
 import { dpr } from './canvas';
-import { H, W } from '../../shared/world/walls';
+import { H, W } from './view';
 
 let shx = 0, shy = 0;
 export const setShake = (x: number, y: number) => { shx = x; shy = y; };

@@ -2,7 +2,7 @@
  * Drawing people (players, bots, echoes, decoys) and map drops.
  */
 import { COLORS, R } from '../../shared/config/constants';
-import { resolveColor } from '../../shared/config/cosmetics';
+import { resolveColor } from './cosmetics';
 import { ctx } from './canvas';
 import { GUN_LEN, rr } from './world';
 import { lookOf } from '../game/helpers';

@@ -3,12 +3,14 @@
  */
 import { ambientStop, audioInit, sfxNow } from '../audio/sound';
 import { GUNS, SKILLS } from '../../shared/config/arsenal';
-import { SKINS, TRAILS, drawTrail, emitTrail, skinLook, stepTrail } from '../../shared/config/cosmetics';
+import { SKINS, TRAILS, skinLook } from '../../shared/config/cosmetics';
+import { drawTrail, emitTrail, stepTrail } from '../render/cosmetics';
 import { BOOST, GEM_PACKS } from '../../shared/config/items';
 import { QUEUES } from '../../shared/config/queues';
 import { NODE, RESET_GEMS, nodeAvailable } from '../../shared/config/skillTree';
 import { $ } from '../core/dom';
-import { PROFILE, saveProfile, xpNeed } from '../core/profile';
+import { PROFILE, saveProfile } from '../core/profile';
+import { xpNeed } from '../../shared/stats';
 import { clearMatch, newMatch } from '../game/match';
 import { releaseMouse } from '../input/pointer';
 import { drawPerson } from '../render/entities';

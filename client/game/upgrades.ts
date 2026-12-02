@@ -5,7 +5,7 @@ import { sfx } from '../audio/sound';
 import { TEAM_P } from '../../shared/config/constants';
 import { UPGRADES } from '../../shared/config/items';
 import { $ } from '../core/dom';
-import { pick } from '../core/profile';
+import { pick } from '../../shared/rng';
 import { G } from './match';
 import { releaseMouse } from '../input/pointer';
 import { who } from './helpers';
@@ -16,8 +16,8 @@ const echoCount = (slot: number) => G.echoRecs.filter(r => r.slot === slot).leng
 function draw3(slot = 0){
   // ECHO is one of the three cards until you have 3 echoes this match
   const pool = UPGRADES.filter(u => u.id !== 'echo'), out: Upgrade[] = echoCount(slot) < MAX_ECHOES ? [UPGRADES.find(u => u.id === 'echo')!] : [];
-  while (out.length < 3) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  return out.sort(() => Math.random() - 0.5);
+  while (out.length < 3) out.push(pool.splice(Math.floor(G.rng() * pool.length), 1)[0]);
+  return out.sort(() => G.rng() - 0.5);
 }
 export function showPick(){
   const offer = G.offer = draw3(0); G.state = 'pick'; releaseMouse();
@@ -43,7 +43,7 @@ export function choose(i: number){
   applyUpgrade(0, mine);
   let enemyPick: Upgrade | null = null;
   for (let sl = 1; sl < G.slots.length; sl++){
-    const off = draw3(sl), bp = off.find(u => u.id === 'echo' && Math.random() < 0.6) || pick(off);
+    const off = draw3(sl), bp = off.find(u => u.id === 'echo' && G.rng() < 0.6) || pick(G.rng, off);
     applyUpgrade(sl, bp); if (!enemyPick && G.slots[sl].team !== TEAM_P) enemyPick = bp;
   }
   G.lastPicks = [mine.name, enemyPick ? enemyPick.name : '-'];

@@ -3,7 +3,7 @@
  */
 import { sfx } from '../audio/sound';
 import { COLORS, TEAM_P } from '../../shared/config/constants';
-import { stepTrail } from '../../shared/config/cosmetics';
+import { stepTrail } from '../render/cosmetics';
 import { G } from './match';
 import { lookOf, who } from './helpers';
 import type { Actor, Bullet, Entity } from '../../shared/types';

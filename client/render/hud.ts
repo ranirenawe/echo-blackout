@@ -3,7 +3,7 @@
  */
 import { SKILLS } from '../../shared/config/arsenal';
 import { ARENA, COLORS, LOOPS, LOOP_TICKS, TEAM_P, TPS } from '../../shared/config/constants';
-import { skinColor } from '../../shared/config/cosmetics';
+import { skinColor } from './cosmetics';
 import { DROPS } from '../../shared/config/items';
 import { QUEUES } from '../../shared/config/queues';
 import { PROFILE } from '../core/profile';

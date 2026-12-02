@@ -5,7 +5,7 @@ import { sfx } from '../audio/sound';
 import { burst, ring, smoke } from './effects';
 import { G } from './match';
 import { collide } from '../../shared/world/geometry';
-import { rebuildWalls } from '../../shared/world/walls';
+import { setBarriers } from '../../shared/world/world';
 import type { Entity, Input } from '../../shared/types';
 
 export function useSkill(e: Entity, inp: Input){
@@ -20,7 +20,7 @@ export function useSkill(e: Entity, inp: Input){
       if (e.hist.length < 10) return;
       const [ox, oy] = e.hist[0];
       G.trails.push({x1: e.x, y1: e.y, x2: ox, y2: oy, t: 30, team: e.team});
-      sfx('rewind', e.x, e.y); e.x = ox; e.y = oy; e.hist = []; collide(e); break;
+      sfx('rewind', e.x, e.y); e.x = ox; e.y = oy; e.hist = []; collide(G.world, e); break;
     }
     case 'decoy':
       sfx('decoy', e.x, e.y);
@@ -35,8 +35,8 @@ export function useSkill(e: Entity, inp: Input){
     case 'barrier': {
       const cx = e.x + c*45, cy = e.y + s*45, vert = Math.abs(c) > Math.abs(s);
       const w = vert ? 16 : 100, h = vert ? 100 : 16;
-      G.barriers.push({x: cx - w/2, y: cy - h/2, w, h, t: 360, team: e.team}); rebuildWalls(G.barriers);
-      for (const o of [G.player, ...G.bots, ...G.echoes, ...G.decoys]) if (o.alive) collide(o); burst(cx, cy, 14, '#8fb3ff', 2.5, 18, 1.6); sfx('barrier', cx, cy); break;
+      G.barriers.push({x: cx - w/2, y: cy - h/2, w, h, t: 360, team: e.team}); setBarriers(G.world, G.barriers);
+      for (const o of [G.player, ...G.bots, ...G.echoes, ...G.decoys]) if (o.alive) collide(G.world, o); burst(cx, cy, 14, '#8fb3ff', 2.5, 18, 1.6); sfx('barrier', cx, cy); break;
     }
   }
   e.charges--;

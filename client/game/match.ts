@@ -11,14 +11,17 @@ import { TRAILS } from '../../shared/config/cosmetics';
 import { MAPS } from '../../shared/config/maps';
 import { ALLY_LOOKS, ALLY_NAMES, ARENA_NAMES, BOT_LOOKS, ENEMY_NAMES, QUEUES, TIER_COLOR, tierOf } from '../../shared/config/queues';
 import { $ } from '../core/dom';
-import { PROFILE, botLoadout, buildStats, pick, saveProfile, xpNeed } from '../core/profile';
+import { PROFILE, saveProfile } from '../core/profile';
+import { botLoadout, buildStats, xpNeed } from '../../shared/stats';
 import { planDrops } from './drops';
 import { ring } from './effects';
 import { showPick } from './upgrades';
 import { setLightOn } from '../input/keyboard';
 import { releaseMouse } from '../input/pointer';
 import { resize } from '../render/canvas';
-import { ALLWALLS, H, SPAWNS, W, rebuildWalls, setMap } from '../../shared/world/walls';
+import { createWorld, setBarriers } from '../../shared/world/world';
+import { createRng, pick } from '../../shared/rng';
+import { setViewMap } from '../render/view';
 
 /**
  * The running match. It is null in the menus; every function that touches it is only reached
@@ -30,7 +33,7 @@ export const clearMatch = () => { G = null as unknown as Game; };
 export const newAI = () => ({ lastSeen: null, lastSeenT: -9999, wp: null, strafe: 1, lx: 0, ly: 0 });
 export function newMatch(queue: string = PROFILE.queue || 'blackout'){
   const Q = QUEUES[queue], mode = Q.map, N = Q.size;
-  setMap(mode); prepareMapVisuals(mode); resize();
+  const world = createWorld(mode); setViewMap(world); prepareMapVisuals(mode); resize();
   // slot 0 is you; then your teammates; then enemies
   let slots: Slot[];
   if (mode === 'arena') slots = ARENA_NAMES.map((name, i) => ({team: i, name, look: i ? BOT_LOOKS[i - 1] : null}));
@@ -39,27 +42,28 @@ export function newMatch(queue: string = PROFILE.queue || 'blackout'){
     for (let i = 1; i < N; i++) slots.push({team: 0, name: ALLY_NAMES[i - 1], look: ALLY_LOOKS[i - 1], m: i});
     for (let i = 0; i < N; i++) slots.push({team: 1, name: N === 1 ? 'BOT' : ENEMY_NAMES[i], look: BOT_LOOKS[i % BOT_LOOKS.length], m: i});
   }
-  const bots = slots.slice(1).map(() => botLoadout());
+  const rng = createRng(Math.floor(Math.random() * 2 ** 31));
+  const bots = slots.slice(1).map(() => botLoadout(rng, PROFILE));
   const nTeams = mode === 'arena' ? 4 : 2;
-  G = { mode, queue, ranked: Q.cat === 'ranked', size: N, slots, loop: 1, tick: 0, score: Array(nTeams).fill(0), echoRecs: [], state: 'play', rewindT: 0, sudden: false,
+  G = { world, rng, mode, queue, ranked: Q.cat === 'ranked', size: N, slots, loop: 1, tick: 0, score: Array(nTeams).fill(0), echoRecs: [], state: 'play', rewindT: 0, sudden: false,
         stats: [buildStats(PROFILE.nodes, PROFILE.gun), ...bots.map(b => buildStats(b.nodes, b.gun))],
         skills: [PROFILE.skill, ...bots.map(b => b.skill)], botLoad: bots[0], owned: slots.map(() => []), lastPicks: null, barriers: [],
-        names: slots.map(sl => sl.name), arenaOrder: [0, 1, 2, 3].sort(() => Math.random() - 0.5),
-        botTrails: bots.map(() => Math.random() < 0.5 ? pick(TRAILS.slice(1)).id : 'none') } as unknown as Game;   // startLoop() fills in the per-round fields
+        names: slots.map(sl => sl.name), arenaOrder: [0, 1, 2, 3].sort(() => rng() - 0.5),
+        botTrails: bots.map(() => rng() < 0.5 ? pick(rng, TRAILS.slice(1)).id : 'none') } as unknown as Game;   // startLoop() fills in the per-round fields
   startLoop();
   audioInit(); ambientStart(mode); setTimeout(() => { sfxNow('start'); }, 50);
 }
 // a random spawn for each team every round, always far from the other team
 function pickTeamSpawns(){
-  const pool = MAPS.blackout.spawnPool!, face = ([x, y]: [number, number]) => Math.atan2(H/2 - y, W/2 - x);
-  const a = pick(pool), far = pool.filter(p => Math.hypot(p[0] - a[0], p[1] - a[1]) > 700);
-  const b = far.length ? pick(far) : pool.reduce((m, p) => Math.hypot(p[0] - a[0], p[1] - a[1]) > Math.hypot(m[0] - a[0], m[1] - a[1]) ? p : m);
+  const pool = MAPS.blackout.spawnPool!, face = ([x, y]: [number, number]) => Math.atan2(G.world.h/2 - y, G.world.w/2 - x);
+  const a = pick(G.rng, pool), far = pool.filter(p => Math.hypot(p[0] - a[0], p[1] - a[1]) > 700);
+  const b = far.length ? pick(G.rng, far) : pool.reduce((m, p) => Math.hypot(p[0] - a[0], p[1] - a[1]) > Math.hypot(m[0] - a[0], m[1] - a[1]) ? p : m);
   return [a, b].map(p => ({x: p[0], y: p[1], a: face(p)}));
 }
-const OPEN = (x: number, y: number) => x > R + 4 && y > R + 4 && x < W - R - 4 && y < H - R - 4 && !ALLWALLS.some(([rx, ry, rw, rh]) => x > rx - R - 4 && x < rx + rw + R + 4 && y > ry - R - 4 && y < ry + rh + R + 4);
+const OPEN = (x: number, y: number) => x > R + 4 && y > R + 4 && x < G.world.w - R - 4 && y < G.world.h - R - 4 && !G.world.allWalls.some(([rx, ry, rw, rh]) => x > rx - R - 4 && x < rx + rw + R + 4 && y > ry - R - 4 && y < ry + rh + R + 4);
 function spawnFor(slot: number){
   const sl = G.slots[slot];
-  if (G.mode === 'arena') return SPAWNS[G.arenaOrder[slot]];
+  if (G.mode === 'arena') return G.world.spawns[G.arenaOrder[slot]];
   const base = G.roundSpawns[sl.team];
   if (!sl.m) return {...base};
   const offs = [[0, -70], [0, 70], [-70, 0], [70, 0], [-60, -60], [60, 60], [60, -60], [-60, 60]];
@@ -77,7 +81,7 @@ function makeEntity(slot: number, isEcho: boolean, rec: Input[], stats: Stats, s
 export function startLoop(){
   G.tick = 0; G.bullets = []; G.snaps = []; G.kill = null;
   G.drops = []; G.dropPlan = G.mode === 'arena' ? [] : planDrops(); G.dropNext = 8 * TPS; G.frozen = [0, 0]; G.toasts = []; setLightOn(true);
-  G.barriers = []; G.zones = []; G.decoys = []; G.trails = []; rebuildWalls(G.barriers);
+  G.barriers = []; G.zones = []; G.decoys = []; G.trails = []; setBarriers(G.world, G.barriers);
   G.parts = []; G.rings = []; G.shake = 0; G.hurt = 0; G.tparts = []; G.corpses = []; G.decals = []; G.popups = []; G.killT = 0;
   G.roundStats = G.stats.map(st => ({...st}));
   if (G.mode !== 'arena') G.roundSpawns = pickTeamSpawns();
@@ -138,8 +142,8 @@ export function finish(){
 }
 export function respawn(e: Entity){
   const foes = [G.player, ...G.bots].filter(o => o !== e && o.alive);
-  let best = SPAWNS[0], bd = -1;
-  for (const sp of SPAWNS){ const d = Math.min(1e9, ...foes.map(o => Math.hypot(o.x - sp.x, o.y - sp.y))); if (d > bd){ bd = d; best = sp; } }
+  let best = G.world.spawns[0], bd = -1;
+  for (const sp of G.world.spawns){ const d = Math.min(1e9, ...foes.map(o => Math.hypot(o.x - sp.x, o.y - sp.y))); if (d > bd){ bd = d; best = sp; } }
   Object.assign(e, {x: best.x, y: best.y, ang: best.a, hp: e.stats.hp, alive: true, cd: 0, flash: 0, fx: {flare: 0, multi: 0, speed: 0, cloak: 0},
                     shield: e.stats.startShield ? 1 : 0, charges: SKILLS[e.skill].charges + e.stats.charges, regen: 0, dashT: 0, phaseT: 0,
                     hist: [], prot: ARENA.protect, hitT: 0});

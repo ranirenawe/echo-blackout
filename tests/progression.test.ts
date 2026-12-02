@@ -3,7 +3,7 @@ import { GUNS } from '../shared/config/arsenal';
 import { UPGRADES } from '../shared/config/items';
 import { tierOf } from '../shared/config/queues';
 import { NODE, TREE, nodeAvailable, siblingTaken } from '../shared/config/skillTree';
-import { buildStats, xpNeed } from '../client/core/profile';
+import { buildStats, xpNeed } from '../shared/stats';
 
 describe('skill tree data', () => {
   it('has unique ids and every parent exists', () => {

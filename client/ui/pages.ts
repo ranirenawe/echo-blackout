@@ -2,9 +2,11 @@
  * Menu pages: Play (mode select) and Loadout.
  */
 import { GUNS, GUN_ORDER, SKILLS, SKILL_ORDER } from '../../shared/config/arsenal';
-import { SKINS, TRAILS, skinColor, skinLook } from '../../shared/config/cosmetics';
+import { SKINS, TRAILS, skinLook } from '../../shared/config/cosmetics';
+import { skinColor } from '../render/cosmetics';
 import { QUEUES, TIER_COLOR, tierOf } from '../../shared/config/queues';
-import { PROFILE, buildStats } from '../core/profile';
+import { PROFILE } from '../core/profile';
+import { buildStats } from '../../shared/stats';
 import { SKILL_ICON, price } from './common';
 import { inviteOpen } from './hub';
 import type { Gun, RankedQueue } from '../../shared/types';

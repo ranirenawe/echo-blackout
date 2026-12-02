@@ -1,15 +1,15 @@
 /**
  * Pre-rendered map background and the flashlight / light-cone geometry.
  */
+import { createRng } from '../../shared/rng';
 import { MAPS } from '../../shared/config/maps';
 import { vS, vX, vY } from './camera';
 import { castRay } from '../../shared/world/geometry';
-import { H, SPAWNS, W, WALLS } from '../../shared/world/walls';
+import { G } from '../game/match';
+import { H, W } from './view';
 import type { Actor } from '../../shared/types';
 
 // pre-rendered floor + walls
-/** Small seeded random generator (mulberry32), so the floor looks the same every time. */
-function rng(seed: number){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export function drawWallBlock(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, tint?: boolean){
   const g = c.createLinearGradient(x, y, x, y + h);
   g.addColorStop(0, tint ? '#4d6290' : '#3d4456'); g.addColorStop(1, tint ? '#2c3a5c' : '#262b37');
@@ -36,7 +36,7 @@ export function buildBG(id: string){
   const BGc = document.createElement('canvas');
   const S = id === 'arena' ? 1.5 : 2; BGc.width = W * S; BGc.height = H * S;
   const c = BGc.getContext('2d')!; c.scale(S, S);
-  const r = rng(7);
+  const r = createRng(7);
   c.fillStyle = '#171a21'; c.fillRect(0, 0, W, H);
   for (let x = 0; x < W; x += 40) for (let y = 0; y < H; y += 40){
     c.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${(r() * 0.035).toFixed(3)})`; c.fillRect(x, y, 40, 40);
@@ -53,7 +53,7 @@ export function buildBG(id: string){
   for (let i = 0; i < 26 * W * H / 1024000; i++){ let x = r() * W, y = r() * H; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++){ x += (r() - 0.5) * 40; y += (r() - 0.5) * 40; c.lineTo(x, y); } c.stroke(); }
   c.setLineDash([18, 14]); c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 3;             // painted lane line
   c.beginPath(); c.moveTo(150, H/2); c.lineTo(W - 150, H/2); c.stroke(); c.setLineDash([]);
-  const pads = (MAPS[id].spawnPool || SPAWNS.map(sp => [sp.x, sp.y])).map(([x, y]) => [x, y, '200,210,230'] as const);
+  const pads = (MAPS[id].spawnPool || MAPS[id].spawns.map(sp => [sp.x, sp.y])).map(([x, y]) => [x, y, '200,210,230'] as const);
   for (const [sx, sy, col] of pads){                                                              // spawn pads with hazard stripes
     const x0 = Math.max(0, sx - 44), y0 = Math.max(0, sy - 44);
     c.save(); c.beginPath(); c.rect(x0, y0, 88, 88); c.clip();
@@ -65,9 +65,9 @@ export function buildBG(id: string){
     c.strokeStyle = `rgba(${col},0.25)`; c.lineWidth = 1.5; c.strokeRect(x0 + 8, y0 + 8, 72, 72);
   }
   c.save(); c.filter = 'blur(5px)'; c.fillStyle = 'rgba(0,0,0,0.6)';                               // wall shadows
-  for (const [x, y, w, h] of WALLS) c.fillRect(x + 5, y + 7, w, h);
+  for (const [x, y, w, h] of MAPS[id].walls) c.fillRect(x + 5, y + 7, w, h);
   c.restore();
-  for (const [x, y, w, h] of WALLS) drawWallBlock(c, x, y, w, h);
+  for (const [x, y, w, h] of MAPS[id].walls) drawWallBlock(c, x, y, w, h);
   const v = c.createRadialGradient(W/2, H/2, H * 0.35, W/2, H/2, W * 0.7);                       // edge darkening
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
   c.strokeStyle = 'rgba(120,135,160,0.35)'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
@@ -77,7 +77,7 @@ export const MOTES = Array.from({length: 140}, () => ({x: Math.random() * W, y: 
 export function lightPath(c: CanvasRenderingContext2D, e: Actor){
   const {half, range} = e.stats, n = e.isEcho || e.isDecoy ? 20 : 40;
   c.beginPath(); c.moveTo(e.x, e.y);
-  for (let i = 0; i <= n; i++){ const a = e.ang - half + 2*half*i/n, cs = Math.cos(a), sn = Math.sin(a), d = castRay(e.x, e.y, cs, sn, range); c.lineTo(e.x + cs*d, e.y + sn*d); }
+  for (let i = 0; i <= n; i++){ const a = e.ang - half + 2*half*i/n, cs = Math.cos(a), sn = Math.sin(a), d = castRay(G.world, e.x, e.y, cs, sn, range); c.lineTo(e.x + cs*d, e.y + sn*d); }
   c.closePath();
 }
 // skip lights the camera can't see; echoes and decoys use fewer rays
@@ -90,7 +90,7 @@ export function cutLight(c: CanvasRenderingContext2D, e: Actor, k = 1){
   c.fillStyle = g; c.beginPath(); c.moveTo(e.x, e.y);
   for (let i = 0; i <= n; i++){
     const a = e.ang - half + 2*half*i/n, cs = Math.cos(a), sn = Math.sin(a);
-    const d = castRay(e.x, e.y, cs, sn, range);
+    const d = castRay(G.world, e.x, e.y, cs, sn, range);
     c.lineTo(e.x + cs*d, e.y + sn*d);
   }
   c.closePath(); c.fill();

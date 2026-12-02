@@ -9,7 +9,7 @@ import { choose } from '../game/upgrades';
 import { captureMouse } from './pointer';
 import { vS, vX, vY } from '../render/camera';
 import { settingsHTML } from '../ui/settings';
-import { H, W } from '../../shared/world/walls';
+import { H, W } from '../render/view';
 import type { Input } from '../../shared/types';
 
 /** Keys currently held, by lower-case key name. */

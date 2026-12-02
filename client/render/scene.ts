@@ -3,7 +3,7 @@
  * (ray cast against walls), then glow and the HUD. Also draws kill-cam replays.
  */
 import { COLORS, TEAM_P } from '../../shared/config/constants';
-import { drawTrail, skinColor } from '../../shared/config/cosmetics';
+import { drawTrail, skinColor } from './cosmetics';
 import { PROFILE } from '../core/profile';
 import { G } from '../game/match';
 import { lightsDebug } from '../input/keyboard';
@@ -12,7 +12,7 @@ import { ctx, cv, lc, lctx } from './canvas';
 import { drawDrops, drawEntity, drawPerson } from './entities';
 import { drawHUD } from './hud';
 import { background, MOTES, cutCircle, cutLight, drawWallBlock, lightPath, onScreen } from './world';
-import { H, W, WALLS } from '../../shared/world/walls';
+import { H, W } from './view';
 import type { Snapshot } from '../../shared/types';
 
 function drawScene(v: Snapshot, lit: boolean, live: boolean){
@@ -78,7 +78,7 @@ function drawScene(v: Snapshot, lit: boolean, live: boolean){
   }
   // faint memory of the walls in the dark
   ctx.strokeStyle = 'rgba(140,155,185,0.13)'; ctx.lineWidth = 1.2;
-  WALLS.forEach(([x,y,w,h]) => ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1));
+  G.world.walls.forEach(([x,y,w,h]) => ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1));
   for (const o of barriers){ ctx.strokeStyle = COLORS[o.team]; ctx.globalAlpha = 0.6 * Math.min(1, o.t / 30); ctx.strokeRect(o.x, o.y, o.w, o.h); ctx.globalAlpha = 1; }
   for (const z of zones){
     ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(185,140,255,0.45)'; ctx.lineWidth = 2;

@@ -2,7 +2,7 @@
  * The main canvas and the offscreen light layer, sized for the device pixel ratio.
  */
 import { $ } from '../core/dom';
-import { H, W } from '../../shared/world/walls';
+import { H, W } from './view';
 
 /** The visible game canvas. */
 export const cv = $('c') as HTMLCanvasElement, ctx = cv.getContext('2d')!;

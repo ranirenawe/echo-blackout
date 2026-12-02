@@ -1,3 +1,5 @@
+import type { Rng } from './rng';
+import type { World } from './world/world';
 // Shared types for the game's data tables and runtime state.
 
 /** An axis-aligned wall rectangle: [x, y, width, height]. */
@@ -124,6 +126,7 @@ export interface Snapshot {
 }
 
 export interface Game {
+  world: World; rng: Rng;
   mode: string; queue: string; ranked: boolean; size: number; slots: Slot[]; names: string[];
   loop: number; tick: number; score: number[]; state: GameState; sudden: boolean; forfeit?: boolean;
   /** Stats from progression; roundStats also include this match's upgrade picks. */

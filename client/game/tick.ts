@@ -3,16 +3,16 @@
  * state, step everyone, then resolve bullets, drops, timers and round end.
  */
 import { ARENA, LOOP_TICKS, R, REPLAY_TICKS, TPS } from '../../shared/config/constants';
-import { emitTrail } from '../../shared/config/cosmetics';
+import { emitTrail } from '../render/cosmetics';
 import { DROPS } from '../../shared/config/items';
-import { pick } from '../core/profile';
+import { pick } from '../../shared/rng';
 import { botInput } from './ai';
 import { applyDrop, spawnDrop } from './drops';
 import { stepParts } from './effects';
 import { G, afterRound, endRound, finish, newAI, respawn, startLoop } from './match';
 import { stepBullets, stepDecoys, stepEntity } from './simulation';
 import { playerInput } from '../input/keyboard';
-import { rebuildWalls } from '../../shared/world/walls';
+import { setBarriers } from '../../shared/world/world';
 import type { Actor, Entity, Input } from '../../shared/types';
 
 /** Records what is on screen this tick, so the last few seconds can be replayed as a kill-cam. */
@@ -51,7 +51,7 @@ export function tick(){
   for (const e of [G.player, ...G.bots]) if (e.alive && e.trail && e.trail !== 'none'){ const mv = Math.hypot(e.x - (e.px ?? e.x), e.y - (e.py ?? e.y)) > 0.3; if (G.tick % (mv ? 2 : 7) === 0) emitTrail(G.tparts, e.x, e.y, e.trail); e.px = e.x; e.py = e.y; }
   G.zones = G.zones.filter(z => --z.t > 0);
   G.trails = G.trails.filter(t => --t.t > 0);
-  const nb = G.barriers.length; G.barriers = G.barriers.filter(o => --o.t > 0); if (G.barriers.length !== nb) rebuildWalls(G.barriers);
+  const nb = G.barriers.length; G.barriers = G.barriers.filter(o => --o.t > 0); if (G.barriers.length !== nb) setBarriers(G.world, G.barriers);
   for (const p of G.dropPlan) if (!p.done && G.tick >= p.t){ p.done = true; spawnDrop(p.d); }
   for (const e of [G.player, ...G.bots]){
     if (!e.alive) continue;
@@ -61,7 +61,7 @@ export function tick(){
   G.tick++;
   if (G.mode === 'arena'){
     for (const e of [G.player, ...G.bots]){ if (e.prot > 0) e.prot--; if (!e.alive && e.respawnT > 0 && --e.respawnT === 0) respawn(e); }
-    if (--G.dropNext <= 0){ G.dropNext = Math.round((10 + Math.random() * 4) * TPS); if (G.drops.length < 3) spawnDrop(pick(DROPS.filter(d => d.id !== 'flare' && d.id !== 'stasis'))); }
+    if (--G.dropNext <= 0){ G.dropNext = Math.round((10 + G.rng() * 4) * TPS); if (G.drops.length < 3) spawnDrop(pick(G.rng, DROPS.filter(d => d.id !== 'flare' && d.id !== 'stasis'))); }
     if (Math.max(...G.score) >= ARENA.kills || G.tick >= ARENA.ticks) finish();
     return;
   }
