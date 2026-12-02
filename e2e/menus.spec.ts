@@ -31,3 +31,15 @@ test('shop items cannot be bought without coins', async ({ page }) => {
   const buyable = await page.$$eval('[data-act=buy],[data-act=buyskill]', bs => bs.filter(b => !(b as HTMLButtonElement).disabled).length);
   expect(buyable).toBe(0);
 });
+
+test('pick screen appears after a loop, and picking starts the next loop', async ({ page }) => {
+  await page.goto('/');
+  await page.click('[data-act=play]');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { (window.__game!() as { tick: number }).tick = 1799; });
+  await expect(page.locator('#pick')).toBeVisible({ timeout: 3000 });
+  await expect(page.locator('#cards button')).toHaveCount(3);
+  await page.keyboard.press('1');
+  await expect(page.locator('#pick')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window.__game!() as { loop: number }).loop), { timeout: 3000 }).toBe(2);
+});
