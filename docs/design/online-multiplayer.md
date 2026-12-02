@@ -1,6 +1,6 @@
 # Design: online multiplayer (version 2)
 
-Status: approved · 2026-12-02
+Status: approved · 2026-12-02 · Phase 1 done
 
 ## 1. Why
 

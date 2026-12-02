@@ -45,27 +45,34 @@ Built from scratch with **TypeScript and the Canvas 2D API**, with no game engin
 ## Architecture
 
 ```
-shared/                game data and the pure parts of the game, used by every runtime
-├── types.ts           shared types: Game, Entity, Input, Stats, data tables
+shared/                the game itself: runs in the browser today, and on a server next
+├── types.ts           Game, Entity, Input, Stats, data tables
+├── events.ts          what happened each tick (shot, hit, kill, skill, drop...)
+├── rng.ts             seeded random numbers: same seed, same match
+├── stats.ts           loadout (skill tree + gun) → in-match stats
 ├── config/            guns, skills, skill tree, maps, modes, cosmetics
-└── world/             map walls + pure geometry: ray casts, line of sight, collision
-client/                everything that runs in the browser
+├── world/             a map's walls + pure geometry: ray casts, line of sight, collision
+└── sim/               the simulation; every function takes the match state explicitly
+    ├── match.ts         create a match, start/end loops, respawns
+    ├── tick.ts          one 60 Hz tick: inputs → movement → bullets → round end
+    ├── simulation.ts    movement, shooting, hits
+    ├── ai.ts            bot decisions (sight, hearing, steering)
+    ├── visibility.ts    what each team can see in the dark
+    ├── upgrades.ts      between-loop picks, ECHO recordings
+    ├── rewards.ts       XP, coins and rank points for a finished match
+    └── skills.ts, drops.ts, names.ts
+client/                everything that needs a browser
 ├── main.ts            entry: wires the DOM, runs the fixed-timestep main loop
-├── core/              saved profile (localStorage) and stat building
-├── game/              the simulation
-│   ├── tick.ts          one 60 Hz tick: inputs → movement → bullets → round end
-│   ├── simulation.ts    movement, shooting, hits
-│   ├── ai.ts            bot decisions (sight, hearing, steering)
-│   ├── match.ts         match/loop lifecycle and rewards
-│   ├── upgrades.ts      between-loop picks, ECHO recordings
-│   └── skills.ts, drops.ts, effects.ts
+├── game/controller.ts runs an offline match: input in, events out to effects and screens
+├── game/fx.ts         events → particles, popups, kill feed, screen shake, sound
+├── core/              saved profile (localStorage)
 ├── render/            canvas drawing: scene + lighting, people, HUD, camera
 ├── audio/             synthesized sound effects and ambience
 ├── input/             keyboard and pointer-lock mouse
 └── ui/                menus: play, loadout, shop with animated previews, skill tree, settings
 ```
 
-The simulation (`game/`, `world/`) never reads the screen or the mouse directly. It only sees `Input` objects, which come from the keyboard, the bot AI, or an echo's recording. That's the same boundary an online version needs: clients send inputs, the server runs the simulation.
+`shared/` never touches the browser: no DOM, no canvas, no audio, no global state and no unseeded randomness (a test checks this). The simulation only sees `Input` objects (from the keyboard, the bot AI, or an echo's recording) and reports what happened as events, which the browser turns into sound and particles. So the exact same code can run many matches at once on a server, where clients send inputs and receive what they can see.
 
 ## Running it locally
 
@@ -78,7 +85,7 @@ npm run build      # type check + production build into dist/
 ## Tests
 
 ```bash
-npm test           # unit tests (Vitest): geometry, collision, skill tree rules, stats, ranks
+npm test           # unit tests (Vitest): geometry, simulation, effects, rewards, plus a headless soak test
 npm run test:e2e   # end-to-end (Playwright): menu flow and a bot-vs-bot soak test
 ```
 
