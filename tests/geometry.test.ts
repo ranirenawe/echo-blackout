@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { R } from '../src/config/constants';
-import { angDiff, castRay, collide, inWall, los } from '../src/world/geometry';
-import { ALLWALLS, H, W, WALLS, rebuildWalls, setMap } from '../src/world/walls';
+import { R } from '../shared/config/constants';
+import { angDiff, castRay, collide, inWall, los } from '../shared/world/geometry';
+import { ALLWALLS, H, W, WALLS, rebuildWalls, setMap } from '../shared/world/walls';
 
 // The blackout map has a solid 80x80 block in the middle at (600, 360).
 beforeEach(() => setMap('blackout'));

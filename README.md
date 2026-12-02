@@ -45,12 +45,13 @@ Built from scratch with **TypeScript and the Canvas 2D API**, with no game engin
 ## Architecture
 
 ```
-src/
-├── main.ts            entry: wires the DOM, runs the fixed-timestep main loop
+shared/                game data and the pure parts of the game, used by every runtime
 ├── types.ts           shared types: Game, Entity, Input, Stats, data tables
-├── config/            game data: guns, skills, skill tree, maps, modes, cosmetics
+├── config/            guns, skills, skill tree, maps, modes, cosmetics
+└── world/             map walls + pure geometry: ray casts, line of sight, collision
+client/                everything that runs in the browser
+├── main.ts            entry: wires the DOM, runs the fixed-timestep main loop
 ├── core/              saved profile (localStorage) and stat building
-├── world/             map walls + pure geometry: ray casts, line of sight, collision
 ├── game/              the simulation
 │   ├── tick.ts          one 60 Hz tick: inputs → movement → bullets → round end
 │   ├── simulation.ts    movement, shooting, hits
