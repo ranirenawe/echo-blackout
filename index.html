@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECHO // BLACKOUT</title>
+<meta name="description" content="A top-down shooter played in the dark. Your flashlight is your only sight, and every round you win leaves an echo of your last life behind.">
+<meta name="theme-color" content="#0B1120">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hub" class="overlay"><div class="hub" id="hubInner"></div></div>
+
+<div id="pick" class="overlay hidden"><div class="pickwrap">
+  <h2 id="pickTitle">CHOOSE AN UPGRADE</h2>
+  <div class="mut" id="pickSub"></div>
+  <div class="cards" id="cards"></div>
+</div></div>
+
+<div id="pause" class="overlay hidden"><div class="card" style="text-align:center;min-width:300px;width:min(520px,92vw)">
+  <h1 style="margin-bottom:18px">Paused</h1>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <button id="resumeBtn">Resume</button>
+    <button id="ffBtn" class="ghost">Surrender</button>
+  </div>
+  <div id="pauseSettings" style="margin-top:20px;padding-top:8px;border-top:1px solid var(--line)"></div>
+  <div class="mut" style="font-size:13px;margin-top:14px">Surrendering counts as a loss. Press Esc to resume.</div>
+</div></div>
+
+<div id="end" class="overlay hidden"><div class="card" style="text-align:center">
+  <h1 id="endTitle">Victory</h1>
+  <div id="endScore" class="big"></div>
+  <div id="endRewards" class="rewards"></div>
+  <div style="display:flex;gap:12px;justify-content:center">
+    <button id="againBtn">Play again</button>
+    <button id="menuBtn" class="ghost">Back to menu</button>
+  </div>
+</div></div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

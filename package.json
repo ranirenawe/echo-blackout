@@ -1,0 +1,32 @@
+{
+  "name": "echo-blackout",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Top-down shooter played in the dark: flashlights, time loops and echoes. TypeScript + Canvas 2D, no game engine.",
+  "type": "module",
+  "author": "Rani Renawe",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ranirenawe/echo-blackout.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/big-shoulders-display": "^5.3.0"
+  }
+}
