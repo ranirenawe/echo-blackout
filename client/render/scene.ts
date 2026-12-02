@@ -5,7 +5,7 @@
 import { COLORS, TEAM_P } from '../../shared/config/constants';
 import { drawTrail, skinColor } from './cosmetics';
 import { PROFILE } from '../core/profile';
-import { G } from '../game/match';
+import { G } from '../game/controller';
 import { fx } from '../game/fx';
 import { lightsDebug } from '../input/keyboard';
 import { cam, setShake, updateCamera, worldT } from './camera';

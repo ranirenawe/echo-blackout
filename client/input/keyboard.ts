@@ -4,8 +4,8 @@
 import { setVolume, sfx } from '../audio/sound';
 import { $ } from '../core/dom';
 import { PROFILE, saveProfile } from '../core/profile';
-import { G, afterRound, finish } from '../game/match';
-import { choose } from '../game/upgrades';
+import { G, skipReplay, surrender } from '../game/controller';
+import { chooseUpgrade } from '../game/controller';
 import { captureMouse } from './pointer';
 import { vS, vX, vY } from '../render/camera';
 import { settingsHTML } from '../ui/settings';
@@ -43,8 +43,8 @@ export function initKeyboard(){
     if (k === 'q' && G && G.state === 'play') skillPress = true;
     if (k === 'f' && G && G.state === 'play' && G.mode !== 'arena'){ lightOn = !lightOn; sfx('click'); }
     if (k === 'm'){ PROFILE.muted = !PROFILE.muted; setVolume(); saveProfile(); }
-    if (k === ' ' && G && G.state === 'replay'){ e.preventDefault(); afterRound(); }
-    if (G && G.state === 'pick' && '123'.includes(k)) choose(+k - 1);
+    if (k === ' ' && G && G.state === 'replay'){ e.preventDefault(); skipReplay(); }
+    if (G && G.state === 'pick' && '123'.includes(k)) chooseUpgrade(+k - 1);
   });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   $('resumeBtn').onclick = () => { if (G && G.state === 'paused'){ togglePause(); captureMouse(); } };
@@ -52,6 +52,6 @@ export function initKeyboard(){
   $('ffBtn').onclick = () => {
     const b = $('ffBtn');
     if (!b.dataset.confirm){ b.dataset.confirm = '1'; b.textContent = 'Click again to surrender'; return; }
-    $('pause').classList.add('hidden'); G.forfeit = true; finish();
+    $('pause').classList.add('hidden'); surrender();
   };
 }

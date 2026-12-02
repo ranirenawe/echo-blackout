@@ -4,8 +4,8 @@
 import { setInFrame, sfx } from './audio/sound';
 import { TPS } from '../shared/config/constants';
 import { $ } from './core/dom';
-import { newMatch } from './game/match';
-import { runTick } from './game/loop';
+import { startOfflineMatch } from './game/controller';
+import { runTick } from './game/controller';
 import { setSound } from './game/fx';
 import { render } from './render/scene';
 import { renderHub, showHub } from './ui/hub';
@@ -43,6 +43,6 @@ setSound(sfx);
 initCanvas(); initKeyboard(); initPointer(); initSettings(); initHub(); initPreviews();
 if (import.meta.env.DEV) import('./debug').then(m => m.initDebug());
 requestAnimationFrame(frame);
-$('againBtn').onclick = () => { $('end').classList.add('hidden'); newMatch(); };
+$('againBtn').onclick = () => { $('end').classList.add('hidden'); startOfflineMatch(); };
 $('menuBtn').onclick = showHub;
 renderHub();

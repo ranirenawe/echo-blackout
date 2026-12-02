@@ -1,7 +1,7 @@
 /**
  * Camera that follows the player, with screen shake.
  */
-import { G } from '../game/match';
+import { G } from '../game/controller';
 import { dpr } from './canvas';
 import { H, W } from './view';
 

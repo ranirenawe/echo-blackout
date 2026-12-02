@@ -6,7 +6,7 @@ import { resolveColor } from './cosmetics';
 import { ctx } from './canvas';
 import { rr } from './world';
 import { GUN_LEN } from '../../shared/config/arsenal';
-import { lookOf } from '../game/helpers';
+import { lookOf } from '../game/looks';
 import type { Actor, Look, WorldDrop } from '../../shared/types';
 
 // top-down person facing +x before rotation

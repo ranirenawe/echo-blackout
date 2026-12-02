@@ -2,7 +2,7 @@
  * Mouse input with pointer lock, so aiming works like a real shooter.
  */
 import { PROFILE } from '../core/profile';
-import { G, afterRound } from '../game/match';
+import { G, skipReplay } from '../game/controller';
 import { mouse, pressSkill, togglePause } from './keyboard';
 import { cv } from '../render/canvas';
 
@@ -21,7 +21,7 @@ export function initPointer(){
   });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G && G.state === 'play') togglePause(); });
   cv.addEventListener('mousedown', e => {
-    if (G && G.state === 'replay'){ afterRound(); return; }
+    if (G && G.state === 'replay'){ skipReplay(); return; }
     if (G && G.state === 'play') captureMouse();
     if (e.button === 2){ if (G && G.state === 'play') pressSkill(); }
     else mouse.down = true;

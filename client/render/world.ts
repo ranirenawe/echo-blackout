@@ -5,7 +5,7 @@ import { createRng } from '../../shared/rng';
 import { MAPS } from '../../shared/config/maps';
 import { vS, vX, vY } from './camera';
 import { castRay } from '../../shared/world/geometry';
-import { G } from '../game/match';
+import { G } from '../game/controller';
 import { H, W } from './view';
 import type { Actor } from '../../shared/types';
 

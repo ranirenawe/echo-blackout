@@ -7,11 +7,11 @@ import { skinColor } from './cosmetics';
 import { DROPS } from '../../shared/config/items';
 import { QUEUES } from '../../shared/config/queues';
 import { PROFILE } from '../core/profile';
-import { G } from '../game/match';
+import { G } from '../game/controller';
 import { fx } from '../game/fx';
 import { keys, lightOn, lightsDebug, mouse } from '../input/keyboard';
 import { ctx, dpr } from './canvas';
-import { who } from '../game/helpers';
+import { who } from '../../shared/sim/names';
 
 function panel(x: number, y: number, w: number, h: number){ ctx.fillStyle = 'rgba(8,10,15,0.62)'; ctx.strokeStyle = 'rgba(120,135,160,0.18)'; ctx.lineWidth = 1; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke(); }
 export function drawHUD(){

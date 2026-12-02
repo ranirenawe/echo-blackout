@@ -4,7 +4,7 @@
  * attenuated by distance from the listener.
  */
 import { PROFILE } from '../core/profile';
-import { G } from '../game/match';
+import { G } from '../game/controller';
 import { cam } from '../render/camera';
 
 // Mix: every sound -> its own gain/panner -> FXG (effects) or AMBG (ambience) -> MASTER -> compressor -> speakers.

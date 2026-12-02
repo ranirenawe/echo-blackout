@@ -11,7 +11,7 @@ import { NODE, RESET_GEMS, nodeAvailable } from '../../shared/config/skillTree';
 import { $ } from '../core/dom';
 import { PROFILE, saveProfile } from '../core/profile';
 import { xpNeed } from '../../shared/stats';
-import { clearMatch, newMatch } from '../game/match';
+import { clearMatch, startOfflineMatch } from '../game/controller';
 import { releaseMouse } from '../input/pointer';
 import { drawPerson } from '../render/entities';
 import { canPay, pay } from './common';
@@ -97,7 +97,7 @@ export function initHub(){
       if (!b.dataset.confirm){ b.dataset.confirm = '1'; b.innerHTML = `Click again to spend ${RESET_GEMS} gems`; return; }
       if (P.gems >= RESET_GEMS){ P.gems -= RESET_GEMS; P.sp += P.nodes.length; P.nodes = []; }
     }
-    else if (act === 'play'){ $('hub').classList.add('hidden'); newMatch(); return; }
+    else if (act === 'play'){ $('hub').classList.add('hidden'); startOfflineMatch(); return; }
     saveProfile(); renderHub();
   });
   $('hub').addEventListener('pointermove', e => { const h = $('hub'); h.style.setProperty('--mx', e.clientX + 'px'); h.style.setProperty('--my', e.clientY + 'px'); });

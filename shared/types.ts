@@ -134,7 +134,9 @@ export interface Game {
   loop: number; tick: number; score: number[]; state: GameState; sudden: boolean; forfeit?: boolean;
   /** Stats from progression; roundStats also include this match's upgrade picks. */
   stats: Stats[]; roundStats: Stats[]; skills: string[]; owned: string[][];
-  botLoad: { nodes: string[]; gun: string; skill: string }; botTrails: string[]; arenaOrder: number[];
+  botLoad: { nodes: string[]; gun: string; skill: string }; slotTrails: string[]; arenaOrder: number[];
+  /** Number of human players: they take slots 0 .. humans-1. */
+  humans: number;
   player: Entity; bots: Entity[]; bot: Entity; echoes: Entity[]; decoys: Decoy[]; echoRecs: EchoRecord[];
   roundSpawns: Spawn[];
   bullets: Bullet[]; barriers: Barrier[]; zones: Zone[]; drops: WorldDrop[]; dropPlan: PlannedDrop[]; dropNext: number;
@@ -142,7 +144,9 @@ export interface Game {
   frozen: number[];
   kill: { victim: Actor; killer: Entity } | null; killT: number;
   snaps: Snapshot[]; replayPos: number; replayHold: number; rewindT: number;
-  offer?: Upgrade[]; lastPicks: string[] | null; rankLine?: string;
+  /** Pick phase: cards offered to each human slot, and the name each one picked. */
+  offers: Record<number, Upgrade[]>; picked: Record<number, string>;
+  lastPicks: string[] | null; rankLine?: string;
   // per-tick cache for "can this team see that point"
   seeCache?: Map<string, boolean>; seeTick?: number;
 }
