@@ -11,12 +11,11 @@ import type { Actor, Entity, Input } from '../../shared/types';
 
 /** Can any light, night-vision or flare on this team see the point (tx, ty)? Cached per tick per target. */
 export function teamSees(team: number, tx: number, ty: number, tgt?: Actor): boolean {
-  if (tgt){ const key = team + ':' + (tgt.__id || (tgt.__id = ++ENT_ID)); if (G.seeTick === G.tick && G.seeCache?.has(key)) return G.seeCache.get(key)!;
+  if (tgt){ const key = team + ':' + tgt.id; if (G.seeTick === G.tick && G.seeCache?.has(key)) return G.seeCache.get(key)!;
     if (G.seeTick !== G.tick){ G.seeTick = G.tick; G.seeCache = new Map(); }
     const r = teamSeesRaw(team, tx, ty, tgt); G.seeCache!.set(key, r); return r; }
   return teamSeesRaw(team, tx, ty, tgt);
 }
-let ENT_ID = 0;
 function teamSeesRaw(team: number, tx: number, ty: number, tgt?: Actor){
   if (tgt && tgt.fx.cloak > 0 && tgt.flash === 0) return false;
   const hidden = inZone(tx, ty);

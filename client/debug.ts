@@ -5,7 +5,7 @@
 import { R } from '../shared/config/constants';
 import { PROFILE } from './core/profile';
 import { G, newMatch } from './game/match';
-import { tick } from './game/tick';
+import { runTick as tick } from './game/loop';
 import { choose } from './game/upgrades';
 import { inWall } from '../shared/world/geometry';
 

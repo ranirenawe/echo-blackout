@@ -8,6 +8,7 @@ import { DROPS } from '../../shared/config/items';
 import { QUEUES } from '../../shared/config/queues';
 import { PROFILE } from '../core/profile';
 import { G } from '../game/match';
+import { fx } from '../game/fx';
 import { keys, lightOn, lightsDebug, mouse } from '../input/keyboard';
 import { ctx, dpr } from './canvas';
 import { who } from '../game/helpers';
@@ -17,9 +18,9 @@ export function drawHUD(){
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const vg = ctx.createRadialGradient(innerWidth/2, innerHeight/2, Math.min(innerWidth, innerHeight) * 0.35, innerWidth/2, innerHeight/2, Math.max(innerWidth, innerHeight) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, innerWidth, innerHeight);
-  if (G.hurt > 0.03){
+  if (fx.hurt > 0.03){
     const hg = ctx.createRadialGradient(innerWidth/2, innerHeight/2, Math.min(innerWidth, innerHeight) * 0.3, innerWidth/2, innerHeight/2, Math.max(innerWidth, innerHeight) * 0.7);
-    hg.addColorStop(0, 'rgba(255,40,40,0)'); hg.addColorStop(1, `rgba(255,40,40,${0.45 * G.hurt})`); ctx.fillStyle = hg; ctx.fillRect(0, 0, innerWidth, innerHeight);
+    hg.addColorStop(0, 'rgba(255,40,40,0)'); hg.addColorStop(1, `rgba(255,40,40,${0.45 * fx.hurt})`); ctx.fillStyle = hg; ctx.fillRect(0, 0, innerWidth, innerHeight);
   }
   const cx = innerWidth / 2, p = G.player, Hh = innerHeight, Ww = innerWidth, playing = G.state === 'play';
   const keycap = (label: string, x: number, y: number, on = true) => {            // small key badge, returns its width
@@ -127,7 +128,7 @@ export function drawHUD(){
     }
   }
   ctx.textAlign = 'left'; ctx.font = '13px Barlow, sans-serif';
-  for (const [i, pp] of G.popups.entries()){
+  for (const [i, pp] of fx.popups.entries()){
     const k = Math.min(1, pp.t / 30), grow = 1 + Math.max(0, (pp.t - 95) / 15) * 0.4;
     ctx.save(); ctx.translate(cx, innerHeight * 0.3 + i * 44); ctx.scale(grow, grow);
     ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 38px "Big Shoulders Display", sans-serif';
@@ -149,7 +150,7 @@ export function drawHUD(){
     ctx.fillStyle = '#fff'; ctx.fillRect(mx - 1, my - 1, 2, 2);
   }
   ctx.textAlign = 'center'; ctx.font = 'bold 15px Barlow, sans-serif';
-  G.toasts.forEach((t, i) => { ctx.globalAlpha = Math.min(1, t.t / 40); ctx.fillStyle = t.color; ctx.fillText(t.text, cx, 70 + i*22); });
+  fx.toasts.forEach((t, i) => { ctx.globalAlpha = Math.min(1, t.t / 40); ctx.fillStyle = t.color; ctx.fillText(t.text, cx, 70 + i*22); });
   ctx.globalAlpha = 1;
   if (G.state === 'replay' && G.kill){
     ctx.fillStyle = 'rgba(255,90,79,0.10)'; ctx.fillRect(0, 0, innerWidth, innerHeight);

@@ -1,12 +1,12 @@
 /**
  * Between-loop upgrade picks, including ECHO: your last loop replays as an ally.
  */
-import { sfx } from '../audio/sound';
 import { TEAM_P } from '../../shared/config/constants';
 import { UPGRADES } from '../../shared/config/items';
 import { $ } from '../core/dom';
 import { pick } from '../../shared/rng';
 import { G } from './match';
+import { emit } from '../../shared/events';
 import { releaseMouse } from '../input/pointer';
 import { who } from './helpers';
 import type { Upgrade } from '../../shared/types';
@@ -47,5 +47,5 @@ export function choose(i: number){
     applyUpgrade(sl, bp); if (!enemyPick && G.slots[sl].team !== TEAM_P) enemyPick = bp;
   }
   G.lastPicks = [mine.name, enemyPick ? enemyPick.name : '-'];
-  G.loop++; G.state = 'rewind'; G.rewindT = 100; sfx('rewindRound');
+  G.loop++; G.state = 'rewind'; G.rewindT = 100; emit(G, {type: 'rewind'});
 }

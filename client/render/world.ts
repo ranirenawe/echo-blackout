@@ -100,5 +100,4 @@ export function cutCircle(c: CanvasRenderingContext2D, x: number, y: number, r: 
   g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI*2); c.fill();
 }
-export const GUN_LEN: Record<string, number> = {pistol: 9, silenced: 15, smg: 13, shotgun: 17, rifle: 19, sniper: 26};
 export function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number){ c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); c.fill(); }

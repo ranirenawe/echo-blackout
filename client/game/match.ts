@@ -4,9 +4,9 @@
  */
 import type { Entity, Game, Input, RankedQueue, Slot, Spawn, Stats } from '../../shared/types';
 import { prepareMapVisuals } from '../render/world';
-import { ambientStart, ambientStop, audioInit, sfx, sfxNow } from '../audio/sound';
+import { ambientStart, ambientStop, audioInit, sfxNow } from '../audio/sound';
 import { SKILLS } from '../../shared/config/arsenal';
-import { ARENA, COLORS, LOOPS, R, REPLAY_TICKS, TPS } from '../../shared/config/constants';
+import { ARENA, LOOPS, R, REPLAY_TICKS, TPS } from '../../shared/config/constants';
 import { TRAILS } from '../../shared/config/cosmetics';
 import { MAPS } from '../../shared/config/maps';
 import { ALLY_LOOKS, ALLY_NAMES, ARENA_NAMES, BOT_LOOKS, ENEMY_NAMES, QUEUES, TIER_COLOR, tierOf } from '../../shared/config/queues';
@@ -14,7 +14,8 @@ import { $ } from '../core/dom';
 import { PROFILE, saveProfile } from '../core/profile';
 import { botLoadout, buildStats, xpNeed } from '../../shared/stats';
 import { planDrops } from './drops';
-import { ring } from './effects';
+import { fx, resetFx } from './fx';
+import { emit, nextId } from '../../shared/events';
 import { showPick } from './upgrades';
 import { setLightOn } from '../input/keyboard';
 import { releaseMouse } from '../input/pointer';
@@ -45,7 +46,7 @@ export function newMatch(queue: string = PROFILE.queue || 'blackout'){
   const rng = createRng(Math.floor(Math.random() * 2 ** 31));
   const bots = slots.slice(1).map(() => botLoadout(rng, PROFILE));
   const nTeams = mode === 'arena' ? 4 : 2;
-  G = { world, rng, mode, queue, ranked: Q.cat === 'ranked', size: N, slots, loop: 1, tick: 0, score: Array(nTeams).fill(0), echoRecs: [], state: 'play', rewindT: 0, sudden: false,
+  G = { world, rng, events: [], nextId: 0, mode, queue, ranked: Q.cat === 'ranked', size: N, slots, loop: 1, tick: 0, score: Array(nTeams).fill(0), echoRecs: [], state: 'play', rewindT: 0, sudden: false,
         stats: [buildStats(PROFILE.nodes, PROFILE.gun), ...bots.map(b => buildStats(b.nodes, b.gun))],
         skills: [PROFILE.skill, ...bots.map(b => b.skill)], botLoad: bots[0], owned: slots.map(() => []), lastPicks: null, barriers: [],
         names: slots.map(sl => sl.name), arenaOrder: [0, 1, 2, 3].sort(() => rng() - 0.5),
@@ -73,16 +74,16 @@ function spawnFor(slot: number){
 }
 function makeEntity(slot: number, isEcho: boolean, rec: Input[], stats: Stats, skill: string, start?: Spawn): Entity {
   const s = start || spawnFor(slot), sl = G.slots[slot];
-  return { spawn: {x: s.x, y: s.y, a: s.a}, slot, team: sl.team, name: sl.name, look: sl.look, isEcho, rec, stats, skill, x: s.x, y: s.y, ang: s.a, hp: stats.hp, alive: true, cd: 0, flash: 0, idx: 0,
+  return { id: nextId(G), spawn: {x: s.x, y: s.y, a: s.a}, slot, team: sl.team, name: sl.name, look: sl.look, isEcho, rec, stats, skill, x: s.x, y: s.y, ang: s.a, hp: stats.hp, alive: true, cd: 0, flash: 0, idx: 0,
            fx: {flare: 0, multi: 0, speed: 0, cloak: 0}, shield: 0, light: true,
            charges: SKILLS[skill].charges + stats.charges, regen: 0, dashT: 0, dx: 0, dy: 0, phaseT: 0, hist: [],
            walk: 0, stepAcc: 0, hitT: 0, lastHit: 0, respawnT: 0, prot: 0 };
 }
 export function startLoop(){
   G.tick = 0; G.bullets = []; G.snaps = []; G.kill = null;
-  G.drops = []; G.dropPlan = G.mode === 'arena' ? [] : planDrops(); G.dropNext = 8 * TPS; G.frozen = [0, 0]; G.toasts = []; setLightOn(true);
-  G.barriers = []; G.zones = []; G.decoys = []; G.trails = []; setBarriers(G.world, G.barriers);
-  G.parts = []; G.rings = []; G.shake = 0; G.hurt = 0; G.tparts = []; G.corpses = []; G.decals = []; G.popups = []; G.killT = 0;
+  G.drops = []; G.dropPlan = G.mode === 'arena' ? [] : planDrops(); G.dropNext = 8 * TPS; G.frozen = [0, 0]; setLightOn(true);
+  G.barriers = []; G.zones = []; G.decoys = []; setBarriers(G.world, G.barriers);
+  resetFx(fx); G.killT = 0;
   G.roundStats = G.stats.map(st => ({...st}));
   if (G.mode !== 'arena') G.roundSpawns = pickTeamSpawns();
   G.player = makeEntity(0, false, [], G.roundStats[0], G.skills[0]);
@@ -149,5 +150,5 @@ export function respawn(e: Entity){
                     hist: [], prot: ARENA.protect, hitT: 0});
   if (e.stats.startCloak) e.fx.cloak = 120;
   if (e.ai) Object.assign(e.ai, newAI());
-  ring(e.x, e.y, COLORS[e.team]); sfx('spawn', e.x, e.y);
+  emit(G, {type: 'respawn', by: e.id, x: e.x, y: e.y});
 }

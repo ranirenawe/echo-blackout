@@ -4,7 +4,8 @@
 import { COLORS, R } from '../../shared/config/constants';
 import { resolveColor } from './cosmetics';
 import { ctx } from './canvas';
-import { GUN_LEN, rr } from './world';
+import { rr } from './world';
+import { GUN_LEN } from '../../shared/config/arsenal';
 import { lookOf } from '../game/helpers';
 import type { Actor, Look, WorldDrop } from '../../shared/types';
 

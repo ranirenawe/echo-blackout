@@ -6,7 +6,8 @@ import { skinLook } from '../../shared/config/cosmetics';
 import { BOT_LOOKS } from '../../shared/config/queues';
 import { $ } from '../core/dom';
 import { drawPerson } from '../render/entities';
-import { GUN_LEN, drawWallBlock } from '../render/world';
+import { drawWallBlock } from '../render/world';
+import { GUN_LEN } from '../../shared/config/arsenal';
 import { hubTab } from './hub';
 import type { Look } from '../../shared/types';
 

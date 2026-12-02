@@ -6,6 +6,7 @@ import { COLORS, TEAM_P } from '../../shared/config/constants';
 import { drawTrail, skinColor } from './cosmetics';
 import { PROFILE } from '../core/profile';
 import { G } from '../game/match';
+import { fx } from '../game/fx';
 import { lightsDebug } from '../input/keyboard';
 import { cam, setShake, updateCamera, worldT } from './camera';
 import { ctx, cv, lc, lctx } from './canvas';
@@ -26,20 +27,20 @@ function drawScene(v: Snapshot, lit: boolean, live: boolean){
   for (const m of MOTES){ m.x = (m.x + m.vx + W) % W; m.y = (m.y + m.vy + H) % H; ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.5 + m.p); ctx.fillRect(m.x, m.y, m.s, m.s); }
   ctx.globalAlpha = 1;
   if (live){
-    for (const d of G.decals){
+    for (const d of fx.decals){
       const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
       g.addColorStop(0, 'rgba(0,0,0,0.65)'); g.addColorStop(0.6, 'rgba(0,0,0,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2); ctx.fill();
       ctx.globalAlpha = 0.18; ctx.strokeStyle = d.color; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.55, 0, Math.PI*2); ctx.stroke(); ctx.globalAlpha = 1;
     }
-    for (const c of G.corpses){
+    for (const c of fx.corpses){
       ctx.save(); ctx.globalAlpha = Math.min(1, c.t / 60) * 0.95;
       ctx.translate(c.x, c.y); ctx.rotate(c.ang); ctx.scale(1 - 0.25 * c.fall, 1 + 0.12 * c.fall);
       if ('filter' in ctx) ctx.filter = 'brightness(0.5) saturate(0.6)';
       drawPerson(ctx, 0, 0, 0, c.look, c.gunId, 0, 0);
       ctx.restore();
     }
-    drawTrail(ctx, G.tparts);          // trails are under the darkness: only seen where light falls
+    drawTrail(ctx, fx.tparts);          // trails are under the darkness: only seen where light falls
   }
   for (const e of ents){
     if (e.team === TEAM_P) continue;
@@ -85,7 +86,7 @@ function drawScene(v: Snapshot, lit: boolean, live: boolean){
     ctx.beginPath(); ctx.arc(z.x, z.y, z.r, t/0.6, t/0.6 + Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
   }
   drawDrops(drops);
-  if (live) for (const tr of G.trails){
+  if (live) for (const tr of fx.trails){
     ctx.globalAlpha = tr.t / 30; ctx.strokeStyle = COLORS[tr.team]; ctx.lineWidth = 3; ctx.setLineDash([3, 6]);
     ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
@@ -102,14 +103,14 @@ function drawScene(v: Snapshot, lit: boolean, live: boolean){
   }
   // particles + shockwave rings (live only)
   if (live){
-    for (const p of G.parts){
+    for (const p of fx.parts){
       const a = p.life / p.max;
       if (p.color === 'smoke'){ ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a * 0.22; ctx.fillStyle = '#8a93a6'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); continue; }
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.5 + a * 0.5), 0, Math.PI*2); ctx.fill();
     }
     ctx.globalCompositeOperation = 'lighter';
-    for (const r of G.rings){ ctx.globalAlpha = r.life / 24 * 0.7; ctx.strokeStyle = r.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke(); }
+    for (const r of fx.rings){ ctx.globalAlpha = r.life / 24 * 0.7; ctx.strokeStyle = r.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke(); }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
@@ -117,7 +118,7 @@ export function render(){
   COLORS[0] = skinColor(PROFILE.skin);
   ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
   if (!G) return;
-  const sk = G.state === 'play' && PROFILE.shake ? (G.shake || 0) : 0; setShake((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk);
+  const sk = G.state === 'play' && PROFILE.shake ? (fx.shake || 0) : 0; setShake((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk);
   if (G.state === 'replay' && G.kill) updateCamera(G.kill.victim.x, G.kill.victim.y, false);
   else if (G.state === 'rewind') updateCamera(cam.x, cam.y, true);
   else if (G.player.alive) updateCamera(G.player.x, G.player.y, true);

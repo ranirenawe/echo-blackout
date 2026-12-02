@@ -21,3 +21,5 @@ export const SKILLS: Record<string, Skill> = {
   barrier:  {name: 'BARRIER',       price: 250, charges: 2, desc: 'A wall in front of you for 6s. Blocks bullets & light.'},
 };
 export const SKILL_ORDER = ['dash', 'phase', 'rewind', 'decoy', 'blackout', 'barrier'];
+/** Barrel length per gun in pixels (where the muzzle flash appears). */
+export const GUN_LEN: Record<string, number> = {pistol: 9, silenced: 15, smg: 13, shotgun: 17, rifle: 19, sniper: 26};

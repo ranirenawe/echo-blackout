@@ -1,3 +1,4 @@
+import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import type { World } from './world/world';
 // Shared types for the game's data tables and runtime state.
@@ -71,6 +72,8 @@ export interface AIState {
 
 /** Anything that is drawn as a person and can light or be seen: players, bots, echoes, decoys. */
 export interface Actor {
+  /** Unique within the match; events and caches refer to actors by id. */
+  id: number;
   slot: number; team: number; name: string; look: Look | null;
   x: number; y: number; ang: number; hp: number; maxHp?: number; alive: boolean;
   stats: Stats; light: boolean; flash: number; shield: number; phaseT: number;
@@ -81,7 +84,6 @@ export interface Actor {
   auto?: boolean;
   walk?: number; hitT?: number; prot?: number;
   frozen?: boolean; label?: string;
-  __id?: number;   // stable id for the per-tick visibility cache
 }
 
 /** A player, bot or echo: an Actor that takes input and is simulated every tick. */
@@ -95,7 +97,6 @@ export interface Entity extends Actor {
   moving?: boolean; sneak?: boolean;
   walk: number; stepAcc: number; hitT: number; lastHit: number;
   respawnT: number; prot: number;     // arena: respawn countdown and spawn protection
-  px?: number; py?: number;           // last position, for trail particles
 }
 
 /** A DECOY: walks straight ahead with its light on for a few seconds. */
@@ -127,6 +128,8 @@ export interface Snapshot {
 
 export interface Game {
   world: World; rng: Rng;
+  /** What happened since the events were last read (see shared/events.ts). */
+  events: SimEvent[]; nextId: number;
   mode: string; queue: string; ranked: boolean; size: number; slots: Slot[]; names: string[];
   loop: number; tick: number; score: number[]; state: GameState; sudden: boolean; forfeit?: boolean;
   /** Stats from progression; roundStats also include this match's upgrade picks. */
@@ -140,9 +143,6 @@ export interface Game {
   kill: { victim: Actor; killer: Entity } | null; killT: number;
   snaps: Snapshot[]; replayPos: number; replayHold: number; rewindT: number;
   offer?: Upgrade[]; lastPicks: string[] | null; rankLine?: string;
-  // visual-only effects
-  parts: Particle[]; rings: Ring[]; tparts: TrailParticle[]; corpses: Corpse[]; decals: Decal[];
-  popups: Popup[]; toasts: Toast[]; trails: RewindTrail[]; shake: number; hurt: number;
   // per-tick cache for "can this team see that point"
   seeCache?: Map<string, boolean>; seeTick?: number;
 }

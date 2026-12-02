@@ -1,11 +1,12 @@
 /**
  * Entry point: wires up the DOM and runs the main loop.
  */
-import { setInFrame } from './audio/sound';
+import { setInFrame, sfx } from './audio/sound';
 import { TPS } from '../shared/config/constants';
 import { $ } from './core/dom';
 import { newMatch } from './game/match';
-import { tick } from './game/tick';
+import { runTick } from './game/loop';
+import { setSound } from './game/fx';
 import { render } from './render/scene';
 import { renderHub, showHub } from './ui/hub';
 import { initKeyboard } from './input/keyboard';
@@ -32,12 +33,13 @@ function frame(now: number){
   acc += Math.min(0.25, (now - last) / 1000); last = now;   // cap catch-up after a background tab
   const pt0 = performance.now();
   setInFrame(true);
-  while (acc >= 1/TPS){ tick(); acc -= 1/TPS; }
+  while (acc >= 1/TPS){ runTick(); acc -= 1/TPS; }
   setInFrame(false);
   render();
   if (import.meta.env.DEV) window.__perf?.push(performance.now() - pt0);   // dev hook: time spent in our own code per frame
   requestAnimationFrame(frame);
 }
+setSound(sfx);
 initCanvas(); initKeyboard(); initPointer(); initSettings(); initHub(); initPreviews();
 if (import.meta.env.DEV) import('./debug').then(m => m.initDebug());
 requestAnimationFrame(frame);
