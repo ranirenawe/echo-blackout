@@ -2,7 +2,9 @@
  * Builds the HTTP API. Routes are added by the modules that own them.
  */
 import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { authRoutes } from './auth';
 import type { Db } from './db';
 
 export interface AppOptions { db: Db; allowedOrigin: string; logger?: boolean }
@@ -15,5 +17,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await opts.db.query('select 1');   // the keep-alive ping also wakes the database
     return { ok: true };
   });
+  await app.register(rateLimit, { global: false });
+  authRoutes(app, opts.db);
   return app;
 }
