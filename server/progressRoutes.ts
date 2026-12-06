@@ -6,13 +6,15 @@
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { QUEUES } from '../shared/config/queues';
 import { PROGRESS_ACTS, applyAction, type ProgressAct } from '../shared/progress';
-import type { Profile } from '../shared/types';
 import type { Db } from './db';
-import { loadProfile, saveProfile } from './profiles';
+import { SETTING_KEYS, loadProfile, saveProfile } from './profiles';
+
+type SettingKey = typeof SETTING_KEYS[number];
+const isSettingKey = (k: string): k is SettingKey => (SETTING_KEYS as readonly string[]).includes(k);
 
 const isNum = (lo: number, hi: number) => (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const isBool = (v: unknown) => typeof v === 'boolean';
-const SETTING_CHECKS: Record<string, (v: unknown) => boolean> = {
+const SETTING_CHECKS: Record<SettingKey, (v: unknown) => boolean> = {
   vol: isNum(0, 1), sfxVol: isNum(0, 1), ambVol: isNum(0, 1), sens: isNum(0.1, 5),
   shake: isBool, muted: isBool,
   mode: v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(QUEUES, v),
@@ -39,10 +41,10 @@ export function progressRoutes(app: FastifyInstance, db: Db, requireUser: preHan
   app.put('/profile/settings', { preHandler: requireUser }, async (req, reply) => {
     const b = req.body as Record<string, unknown> | null;
     const keys = b && typeof b === 'object' && !Array.isArray(b) ? Object.keys(b) : [];
-    if (!keys.length || keys.some(k => !SETTING_CHECKS[k] || !SETTING_CHECKS[k](b![k]))) return reply.code(400).send({ error: 'bad_request' });
+    if (!keys.length || keys.some(k => !isSettingKey(k) || !SETTING_CHECKS[k](b![k]))) return reply.code(400).send({ error: 'bad_request' });
     const profile = await db.tx(async q => {
       const p = await loadProfile(q, req.user.id, true);
-      Object.assign(p, b as Partial<Profile>);
+      for (const k of keys as SettingKey[]) (p as unknown as Record<SettingKey, unknown>)[k] = b![k];   // only whitelisted keys
       await saveProfile(q, req.user.id, p);
       return p;
     });

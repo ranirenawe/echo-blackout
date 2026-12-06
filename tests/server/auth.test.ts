@@ -53,6 +53,13 @@ describe('guest accounts', () => {
     expect(codes.slice(0, 10).every(c => c === 201)).toBe(true);
     expect(codes[10]).toBe(429);
   });
+
+  it('cannot dodge the limit by faking X-Forwarded-For', async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++) codes.push((await ctx.app.inject({ method: 'POST', url: '/auth/guest', remoteAddress: '10.8.8.8',
+      headers: { 'x-forwarded-for': `203.0.113.${i}` } })).statusCode);
+    expect(codes.slice(10)).toEqual([429, 429]);
+  });
 });
 
 describe('display names', () => {

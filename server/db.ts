@@ -25,6 +25,9 @@ export async function openDb(url: string | undefined): Promise<Db> {
 
 function pgDb(url: string): Db {
   const pool = new pg.Pool({ connectionString: url, max: 5, ssl: /sslmode=require|neon\.tech/.test(url) ? { rejectUnauthorized: true } : undefined });
+  // An idle pooled connection can be closed by the database (Neon suspends when idle, restarts...).
+  // pg then emits 'error' on the pool; unhandled, that would crash the whole server.
+  pool.on('error', e => console.warn('postgres idle client error:', e.message));
   const on = (c: pg.Pool | pg.PoolClient, inTx: boolean): Db => ({
     query: async (sql, params) => ({ rows: (await c.query(sql, params as any[])).rows }),
     exec: async sql => { await c.query(sql); },

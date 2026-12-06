@@ -8,11 +8,18 @@ import { authRoutes } from './auth';
 import type { Db } from './db';
 import { progressRoutes } from './progressRoutes';
 
-export interface AppOptions { db: Db; allowedOrigin: string; logger?: boolean }
+export interface AppOptions {
+  db: Db; allowedOrigin: string; logger?: boolean;
+  /** How many proxies sit in front of the server (Render's load balancer). Only that many
+   *  right-most X-Forwarded-For entries are trusted, so clients can't fake their address.
+   *  0 = no proxy: use the socket address. */
+  proxyHops?: number;
+}
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true, bodyLimit: 16 * 1024 });
-  await app.register(cors, { origin: (origin, cb) => cb(null, origin === opts.allowedOrigin), credentials: false });
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: (_addr: string, hop: number) => hop < (opts.proxyHops ?? 0), bodyLimit: 16 * 1024 });
+  await app.register(cors, { origin: (origin, cb) => cb(null, origin === opts.allowedOrigin), credentials: false,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['authorization', 'content-type'], maxAge: 600 });
 
   app.get('/health', async () => {
     await opts.db.query('select 1');   // the keep-alive ping also wakes the database

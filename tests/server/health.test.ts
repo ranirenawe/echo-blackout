@@ -22,3 +22,13 @@ describe('health and CORS', () => {
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
+
+describe('CORS preflight', () => {
+  for (const method of ['PUT', 'PATCH']) it(`lets the game origin send ${method}`, async () => {
+    const res = await ctx.app.inject({ method: 'OPTIONS', url: '/profile/settings',
+      headers: { origin: ORIGIN, 'access-control-request-method': method, 'access-control-request-headers': 'authorization,content-type' } });
+    expect(res.statusCode).toBeLessThan(300);
+    expect(String(res.headers['access-control-allow-methods'])).toContain(method);
+    expect(String(res.headers['access-control-allow-headers']).toLowerCase()).toContain('authorization');
+  });
+});

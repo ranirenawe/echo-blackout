@@ -93,7 +93,7 @@ npm run build      # type check + production build into dist/
 npm run dev:server # API on http://localhost:8787, data in ./.pgdata (no database install needed)
 ```
 
-The server uses real Postgres when `DATABASE_URL` is set, and an embedded PGlite database otherwise. `ALLOWED_ORIGIN` sets the one web origin allowed to call it (default `http://localhost:5173`).
+The server uses real Postgres when `DATABASE_URL` is set, and an embedded PGlite database otherwise. `ALLOWED_ORIGIN` sets the one web origin allowed to call it (default `http://localhost:5173`). `TRUST_PROXY_HOPS` is how many proxies sit in front of the server (0 locally); only that many `X-Forwarded-For` entries are trusted, so a client can't fake its address to dodge rate limits.
 
 | Endpoint | What it does |
 |---|---|

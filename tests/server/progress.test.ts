@@ -78,12 +78,18 @@ describe('PUT /profile/settings', () => {
 
   it('rejects anything out of range or unknown', async () => {
     const g = await guest();
-    for (const body of [{ sens: 99 }, { vol: -1 }, { vol: 'loud' }, { shake: 1 }, { queue: 'nope' }, { cat: 'pro' }, { coins: 9999 }, {}]){
+    for (const body of [{ sens: 99 }, { vol: -1 }, { vol: 'loud' }, { shake: 1 }, { queue: 'nope' }, { cat: 'pro' }, { coins: 9999 }, {}, { constructor: 5 }, { toString: 'x' }, { hasOwnProperty: 'vol' }, { valueOf: {} }]){
       const res = await put(g.token, body);
       expect(res.statusCode).toBe(400);
       expect(res.json()).toEqual({ error: 'bad_request' });
     }
     expect((await me(g.token)).coins).toBe(0);
+  });
+
+  it('answers with only real profile fields', async () => {
+    const g = await guest();
+    const res = await put(g.token, { vol: 0.5 });
+    expect(Object.keys(res.json().profile).sort()).toEqual(Object.keys(await me(g.token)).sort());
   });
 });
 
