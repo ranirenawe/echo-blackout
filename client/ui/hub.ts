@@ -2,19 +2,17 @@
  * The main menu ("hub"): tabs, button actions, and character previews.
  */
 import { ambientStop, audioInit, sfxNow } from '../audio/sound';
-import { GUNS, SKILLS } from '../../shared/config/arsenal';
-import { SKINS, TRAILS, skinLook } from '../../shared/config/cosmetics';
+import { skinLook } from '../../shared/config/cosmetics';
 import { drawTrail, emitTrail, stepTrail } from '../render/cosmetics';
-import { BOOST, GEM_PACKS } from '../../shared/config/items';
+import { PROGRESS_ACTS, applyAction, type ProgressAct } from '../../shared/progress';
 import { QUEUES } from '../../shared/config/queues';
-import { NODE, RESET_GEMS, nodeAvailable } from '../../shared/config/skillTree';
+import { RESET_GEMS } from '../../shared/config/skillTree';
 import { $ } from '../core/dom';
 import { PROFILE, saveProfile } from '../core/profile';
 import { xpNeed } from '../../shared/stats';
 import { clearMatch, startOfflineMatch } from '../game/controller';
 import { releaseMouse } from '../input/pointer';
 import { drawPerson } from '../render/entities';
-import { canPay, pay } from './common';
 import { pageLoadout, pagePlay } from './pages';
 import { settingsHTML } from './settings';
 import { pageShop } from './shop';
@@ -82,20 +80,10 @@ export function initHub(){
     else if (act === 'goshop') hubTab = 'shop';
     else if (act === 'mode') P.queue = id;
     else if (act === 'cat'){ P.cat = id as Profile['cat']; if (QUEUES[P.queue].cat !== id) P.queue = id === 'ranked' ? 'solo' : 'blackout'; }
-    else if (act === 'skill'){ if (P.skillsOwned.includes(id)) P.skill = id; }
-    else if (act === 'buyskill' && !P.skillsOwned.includes(id) && canPay(SKILLS[id].price, 'coins')){ pay(SKILLS[id].price, 'coins'); P.skillsOwned.push(id); P.skill = id; }
-    else if (act === 'gun') P.gun = id;
-    else if (act === 'buy' && !P.guns.includes(id) && canPay(GUNS[id].price, 'coins')){ pay(GUNS[id].price, 'coins'); P.guns.push(id); P.gun = id; }
-    else if (act === 'skin'){ const k = SKINS.find(x => x.id === id); if (k && !P.skins.includes(id) && canPay(k.price, k.cur)){ pay(k.price, k.cur); P.skins.push(id); P.skin = id; } }
-    else if (act === 'equip') P.skin = id;
-    else if (act === 'eqtrail'){ if (P.trails.includes(id)) P.trail = id; }
-    else if (act === 'trail'){ const t = TRAILS.find(x => x.id === id); if (t && !P.trails.includes(id) && canPay(t.price, t.cur)){ pay(t.price, t.cur); P.trails.push(id); P.trail = id; } }
-    else if (act === 'gems'){ const g = GEM_PACKS[+id]; if (canPay(g.coins, 'coins')){ pay(g.coins, 'coins'); P.gems += g.gems; } }
-    else if (act === 'boost'){ if (canPay(BOOST.gems, 'gems')){ pay(BOOST.gems, 'gems'); P.boost += BOOST.matches; } }
-    else if (act === 'node'){ const n = NODE[id]; if (P.sp > 0 && nodeAvailable(n, P.nodes)){ P.sp--; P.nodes.push(id); } else return; }
+    else if ((PROGRESS_ACTS as readonly string[]).includes(act) && act !== 'reset'){ if (!applyAction(P, {act: act as ProgressAct, id}).ok && act === 'node') return; }
     else if (act === 'reset'){
       if (!b.dataset.confirm){ b.dataset.confirm = '1'; b.innerHTML = `Click again to spend ${RESET_GEMS} gems`; return; }
-      if (P.gems >= RESET_GEMS){ P.gems -= RESET_GEMS; P.sp += P.nodes.length; P.nodes = []; }
+      applyAction(P, {act: 'reset', id: ''});
     }
     else if (act === 'play'){ $('hub').classList.add('hidden'); startOfflineMatch(); return; }
     saveProfile(); renderHub();
