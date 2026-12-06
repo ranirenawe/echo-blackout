@@ -17,17 +17,26 @@
     "typecheck": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "server": "tsx server/main.ts",
+    "dev:server": "tsx watch server/main.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
     "@fontsource/barlow": "^5.3.0",
-    "@fontsource/big-shoulders-display": "^5.3.0"
+    "@fontsource/big-shoulders-display": "^5.3.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15"
   }
 }
