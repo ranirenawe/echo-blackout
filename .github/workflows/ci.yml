@@ -8,6 +8,18 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A real Postgres, so the server tests about simultaneous purchases run against
+    # real row locks (locally they fall back to PGlite, Postgres in WASM).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +31,11 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+      - name: Server starts and answers /health
+        run: |
+          DATABASE_URL=$TEST_DATABASE_URL PORT=8787 npm run server > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8787/health && exit 0; sleep 1; done
+          cat server.log; exit 1
       - name: Build
         run: npm run build
       - name: Install browser for end-to-end tests

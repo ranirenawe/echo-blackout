@@ -49,6 +49,7 @@ shared/                the game itself: runs in the browser today, and on a serv
 ├── types.ts           Game, Entity, Input, Stats, data tables
 ├── events.ts          what happened each tick (shot, hit, kill, skill, drop...)
 ├── rng.ts             seeded random numbers: same seed, same match
+├── progress.ts        shop, loadout and skill-tree rules + level-ups (used by client and server)
 ├── stats.ts           loadout (skill tree + gun) → in-match stats
 ├── config/            guns, skills, skill tree, maps, modes, cosmetics
 ├── world/             a map's walls + pure geometry: ray casts, line of sight, collision
@@ -70,6 +71,15 @@ client/                everything that needs a browser
 ├── audio/             synthesized sound effects and ambience
 ├── input/             keyboard and pointer-lock mouse
 └── ui/                menus: play, loadout, shop with animated previews, skill tree, settings
+server/                Node.js API (Fastify) + Postgres, for online play
+├── main.ts            entry: env vars, migrations, listen
+├── app.ts             builds the app: CORS, rate limits, error handling, routes
+├── db.ts              one small Db interface over Postgres (pg) or PGlite (Postgres in WASM)
+├── migrate.ts         runs migrations/*.sql once each, in order
+├── auth.ts            guest accounts, sessions (only token hashes are stored), display names
+├── profiles.ts        profile row ⇄ shared Profile
+├── progressRoutes.ts  shop / loadout / skill tree / settings, validated by shared/progress.ts
+└── rewards.ts         match rewards added on the server, never sent by the client
 ```
 
 `shared/` never touches the browser: no DOM, no canvas, no audio, no global state and no unseeded randomness (a test checks this). The simulation only sees `Input` objects (from the keyboard, the bot AI, or an echo's recording) and reports what happened as events, which the browser turns into sound and particles. So the exact same code can run many matches at once on a server, where clients send inputs and receive what they can see.
@@ -80,22 +90,42 @@ client/                everything that needs a browser
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # type check + production build into dist/
+npm run dev:server # API on http://localhost:8787, data in ./.pgdata (no database install needed)
 ```
+
+The server uses real Postgres when `DATABASE_URL` is set, and an embedded PGlite database otherwise. `ALLOWED_ORIGIN` sets the one web origin allowed to call it (default `http://localhost:5173`).
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | liveness + database check |
+| `POST /auth/guest` | new guest account → `{ token, user }` (rate-limited) |
+| `POST /auth/logout` | ends the session |
+| `GET /me` | your account and profile |
+| `PATCH /me/name` | change display name (3–16 letters, numbers, `_`; unique) |
+| `POST /profile/action` | buy / equip / skill-tree pick / tree reset, e.g. `{ "act": "buy", "id": "smg" }` |
+| `PUT /profile/settings` | volume, sensitivity, menu choices |
+
+Every purchase runs in one transaction with the profile row locked, and the database refuses negative coins, so two tabs buying at the same moment can't spend the same coins twice.
 
 ## Tests
 
 ```bash
 npm test           # unit tests (Vitest): geometry, simulation, effects, rewards, plus a headless soak test
 npm run test:e2e   # end-to-end (Playwright): menu flow and a bot-vs-bot soak test
+TEST_DATABASE_URL=postgresql://... npm test   # server tests on real Postgres (CI does this)
 ```
 
-The soak test plays full matches in every mode with the player also driven by the bot AI, stepping the simulation as fast as it can and checking invariants on every tick: nobody inside a wall or outside the map, no NaN positions, nobody alive with 0 HP, never more than 3 echoes, every match finishes. It found real bugs while I was building the game (players getting pushed into walls by barriers, damage after a round was already decided, an impossible score). CI runs the type check, both test suites and the build on every push.
+Server tests run against a fresh database per file: PGlite by default, real Postgres when `TEST_DATABASE_URL` is set. The "two tabs buy at once" tests only mean something on real Postgres (PGlite has a single connection), which is why CI starts a Postgres service; with the row lock removed, they fail.
+
+The soak test plays full matches in every mode with the player also driven by the bot AI, stepping the simulation as fast as it can and checking invariants on every tick: nobody inside a wall or outside the map, no NaN positions, nobody alive with 0 HP, never more than 3 echoes, every match finishes. It found real bugs while I was building the game (players getting pushed into walls by barriers, damage after a round was already decided, an impossible score). CI runs the type check, both test suites (server tests on a real Postgres), a server start-up check and the build on every push.
 
 Dev builds expose a few test hooks (`window.__dbg`, `window.__autopilot`) and an `L` key that turns the lights on. None of them exist in the production build.
 
 ## Roadmap
 
-- [ ] Online multiplayer: an authoritative server running the same simulation, clients sending inputs
+- [x] Server with guest accounts and server-side progress (shop, skill tree, rewards)
+- [ ] Online multiplayer: matchmaking with bot fill, an authoritative server running the same simulation, clients sending inputs
+- [ ] Sign in with Google, then email + password
 - [ ] Tutorial for the first match
 - [ ] Graphics quality setting for low-end laptops
 - [ ] Bot difficulty levels
