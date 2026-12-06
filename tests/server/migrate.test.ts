@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { openDb, type Db } from '../../server/db';
+import type { Db } from '../../server/db';
 import { migrate } from '../../server/migrate';
+import { freshDb } from './helpers';
 
 let db: Db;
-beforeAll(async () => { db = await openDb('memory://'); await migrate(db); });
+beforeAll(async () => { db = await freshDb(); });
 afterAll(async () => { await db.close(); });
 
 describe('migrations', () => {

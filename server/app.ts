@@ -6,6 +6,7 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { authRoutes } from './auth';
 import type { Db } from './db';
+import { progressRoutes } from './progressRoutes';
 
 export interface AppOptions { db: Db; allowedOrigin: string; logger?: boolean }
 
@@ -17,7 +18,16 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await opts.db.query('select 1');   // the keep-alive ping also wakes the database
     return { ok: true };
   });
+  // Errors: client mistakes become a plain 400, server faults never leak details.
+  app.setErrorHandler((err: { statusCode?: number }, req, reply) => {
+    const code = err.statusCode ?? 500;
+    if (code === 429) return reply.code(429).send({ error: 'rate_limited' });
+    if (code >= 400 && code < 500) return reply.code(400).send({ error: 'bad_request' });
+    req.log.error(err);
+    return reply.code(500).send({ error: 'server_error' });
+  });
   await app.register(rateLimit, { global: false });
-  authRoutes(app, opts.db);
+  const { requireUser } = authRoutes(app, opts.db);
+  progressRoutes(app, opts.db, requireUser);
   return app;
 }
