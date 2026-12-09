@@ -27,7 +27,12 @@ const HELLO_MS = 5000, MAX_INPUTS_PER_S = 90, MAX_PAYLOAD = 2048;
 
 interface Player { user: SessionUser; ws: WebSocket; inputs: number; windowStart: number }
 
-export interface GameServer { matchmaker: Matchmaker; rooms: Set<Room>; close(): void }
+export interface GameServer {
+  matchmaker: Matchmaker; rooms: Set<Room>;
+  /** Drops every socket with 1012 ("restarting"): browsers reconnect and rejoin their seats. */
+  disconnectAll(): void;
+  close(): void;
+}
 
 export function attachGame(app: FastifyInstance, opts: { db: Db; allowedOrigin: string; clock: Clock }): GameServer {
   const { db, clock } = opts;
@@ -145,6 +150,7 @@ export function attachGame(app: FastifyInstance, opts: { db: Db; allowedOrigin: 
 
   return {
     matchmaker, rooms,
+    disconnectAll(){ for (const ws of wss.clients) ws.close(1012, 'server restarting'); },
     close(){
       matchmaker.stop();
       for (const r of [...rooms]) r.abort();
