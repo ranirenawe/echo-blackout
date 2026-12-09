@@ -23,7 +23,7 @@ import type { Clock } from './clock';
 import { buildSnapshot, eventsFor } from './snapshot';
 
 export const SNAP_EVERY = 3, PICK_MS = 10_000, REJOIN_MS = 60_000;
-const TICK_MS = 1000 / TPS, MAX_CATCH_UP = 5, MAX_PENDING = 8;
+const TICK_MS = 1000 / TPS, MAX_CATCH_UP = 5, MAX_PENDING = 8, CATCH_UP_ABOVE = 4, HOLD_MS = 250;
 const IDLE: Input = { mx: 0, my: 0, aim: 0, shoot: false, light: true, skill: false };
 /** Just the look of a skin (not its shop data). */
 const lookOf = (skin: string): Look => { const { suit, accent, hair, skin: sk, hat } = skinLook(skin); return { suit, accent, hair, skin: sk, hat }; };
@@ -38,7 +38,7 @@ interface SeatState {
   seat: Seat; send: ((m: ServerMsg) => void) | null;
   lastSeq: number; input: Input | null; events: SimEvent[];
   /** Inputs received but not applied yet: one is applied per tick, in order. */
-  pending: { seq: number; i: Input }[]; lastRecv: number;
+  pending: { seq: number; i: Input }[]; lastRecv: number; inputAt: number;
   leftAt: number | null; gone: boolean;   // gone: settled (surrendered, away longer than REJOIN_MS, or match over)
   stopAway: (() => void) | null;          // the 60 s rejoin timer
 }
@@ -65,7 +65,7 @@ export class Room {
     this.g = createMatch({ queue: opts.queue, seed: opts.seed, humans: opts.seats.map(s => ({
       name: s.name, slot: s.slot, trail: s.profile.trail, look: lookOf(s.profile.skin),
       loadout: { nodes: s.profile.nodes, gun: s.profile.gun, skill: s.profile.skill } })) });
-    for (const seat of opts.seats) this.seats.set(seat.userId, { seat, send: seat.send, lastSeq: -1, input: null, events: [], pending: [], lastRecv: -1, leftAt: null, gone: false, stopAway: null });
+    for (const seat of opts.seats) this.seats.set(seat.userId, { seat, send: seat.send, lastSeq: -1, input: null, events: [], pending: [], lastRecv: -1, inputAt: 0, leftAt: null, gone: false, stopAway: null });
     for (const s of this.seats.values()) this.sendTo(s, { t: 'start', match: this.info(s.seat) });
     this.started = opts.clock.now();
     this.drainEvents();
@@ -141,10 +141,16 @@ export class Room {
   }
   private stepUnsafe(){
     const g = this.g, inputs = new Map<number, Input>();
+    const now = this.opts.clock.now();
     for (const s of this.seats.values()){
       if (!s.send) continue;
-      if (g.state === 'play'){ const next = s.pending.shift(); if (next){ s.input = next.i; s.lastSeq = next.seq; } }
-      // nothing new: hold the last input; nothing yet: stand still (a bot only plays seats that left)
+      if (g.state !== 'play'){ s.pending = []; s.input = null; continue; }     // between loops: nothing carries over
+      // Behind after a burst (frame hitch, packet bunching)? Skip ahead to the newest two instead of staying late.
+      if (s.pending.length > CATCH_UP_ABOVE) s.pending.splice(0, s.pending.length - 2);
+      const next = s.pending.shift();
+      if (next){ s.input = next.i; s.lastSeq = next.seq; s.inputAt = now; }
+      else if (now - s.inputAt > HOLD_MS) s.input = null;                       // inputs stopped: stand still
+      // nothing new: hold the last input briefly; nothing at all: stand still (a bot only plays seats that left)
       inputs.set(s.seat.slot, s.input ?? IDLE);
     }
     tick(g, inputs);

@@ -12,6 +12,13 @@ test('menu -> match -> pause -> surrender -> results -> menu', async ({ page }) 
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
+  // Esc still works after touching a volume slider
+  await page.locator('#pauseSettings input[type=range]').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause')).toHaveClass(/hidden/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
+
   await page.click('#ffBtn');
   await expect(page.locator('#ffBtn')).toHaveText('Click again to surrender');
   await page.click('#ffBtn');

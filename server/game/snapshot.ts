@@ -89,7 +89,7 @@ export function buildSnapshot(g: Game, slot: number, ack: number, events: SimEve
     barriers: g.barriers.map(o => ({ x: o.x, y: o.y, w: o.w, h: o.h, t: o.t, team: o.team })),
     zones: g.zones.map(z => ({ x: z.x, y: z.y, r: z.r, t: z.t })),
     events,
-    sudden: g.sudden, owned: [...g.owned[slot]], rewindT: g.rewindT, frozen: [...g.frozen],
+    sudden: g.sudden, owned: [...g.owned[slot]], chars: g.slots.map((_, i) => entityOfSlot(g, i)?.id ?? -1), rewindT: g.rewindT, frozen: [...g.frozen],
     kill: g.state === 'replay' && g.kill ? { killer: g.kill.killer.id, victim: g.kill.victim.id } : null,
     echoes: g.score.map((_, t) => g.echoRecs.filter(r => r.team === t).length).slice(0, g.mode === 'arena' ? 4 : 2),
   };

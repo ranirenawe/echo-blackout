@@ -38,7 +38,7 @@ export class NetView {
   ready = false;
   lastSnapshot: NetSnapshot | null = null;
   private mySlot: number; private myTeam: number;
-  private buf: Received[] = []; private received = 0;
+  private buf: Received[] = []; private count = 0;
   private renderPos = 0;               // in snapshots: fractional index into the received stream
   private lastFrame = 0;
   private history: { seq: number; i: Input }[] = []; private nextSeq = 0;
@@ -99,8 +99,21 @@ export class NetView {
 
   // ---------- snapshots ----------
 
+  /** How many snapshots have arrived so far. */
+  get received(){ return this.count; }
+
+  /**
+   * True once a snapshot that arrived after the pick message (when `received` was `since`)
+   * shows the server has left the pick phase. The drawn state lags behind, so it can't decide this.
+   */
+  pickPhaseOver(since: number): boolean {
+    const s = this.lastSnapshot;
+    return this.count > since && !!s && s.state !== 'pick' && s.state !== 'replay';
+  }
+
   onSnapshot(s: NetSnapshot, arrivedAt: number){
-    const idx = this.received++;
+    const idx = this.count++;
+    this.learnChars(s.chars);
     if (!this.ready){ this.renderPos = idx; this.lastFrame = arrivedAt; }
     this.buf.push({ s, idx, at: arrivedAt });
     if (this.buf.length > 20) this.buf.shift();
@@ -109,6 +122,18 @@ export class NetView {
     setBarriers(this.g.world, s.barriers as Barrier[]);
     if (s.me) this.reconcile(s.me, s.ack, s.state === 'play');
     this.ready = true;
+  }
+
+  /** Ties every slot's current character id to the object drawn for that slot. */
+  private learnChars(chars: number[] | undefined){
+    chars?.forEach((id, i) => {
+      if (id < 0) return;
+      const k = remapSlot(i, this.mySlot);
+      const e = k === 0 ? this.me : this.bySlot.get(k);
+      if (!e || this.known.get(id) === e) return;
+      this.known.forEach((v, old) => { if (v === e) this.known.delete(old); });
+      this.known.set(id, e); e.id = id;
+    });
   }
 
   /** Puts you where the server says, then replays the inputs it hasn't applied yet. */

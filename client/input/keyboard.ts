@@ -44,7 +44,7 @@ export function playerInput(): Input {
 /** Wires up this module's DOM listeners. Called once from main.ts. */
 export function initKeyboard(){
   addEventListener('keydown', e => {
-    if ((e.target as HTMLElement)?.closest?.('input, textarea')) return;   // typing a name, not playing
+    if ((e.target as HTMLElement)?.closest?.('input:not([type=range]), textarea')) return;   // typing a name, not playing
     const k = e.key.toLowerCase(); keys[k] = true;
     if (e.repeat) return;
     if (k === 'escape' && G && (G.state === 'play' || G.state === 'paused' || isOnline())){ togglePause(); return; }

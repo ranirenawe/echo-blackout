@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endTitle, pickCountdown } from '../client/game/screens';
+import { endTitle, needFallbackEnd, pickCountdown } from '../client/game/screens';
 import type { Rewards } from '../shared/sim/rewards';
 
 const r = (o: Partial<Rewards>): Rewards => ({ result: 'win', xp: 0, coins: 0, gems: 0, rpDelta: 0, boostUsed: false, ...o });
@@ -21,5 +21,16 @@ describe('pickCountdown', () => {
     expect(pickCountdown(10_000, 1_200)).toBe('9 s left to pick');
     expect(pickCountdown(10_000, 9_990)).toBe('1 s left to pick');
     expect(pickCountdown(10_000, 12_000)).toBe('Picking a card for you…');
+  });
+});
+
+describe('needFallbackEnd', () => {
+  const base = { now: 10_000, endShown: false, overSince: null, rejoinedWithoutMatchSince: null };
+  it('waits for the server\'s end message, then gives up after 3 s', () => {
+    expect(needFallbackEnd({ ...base })).toBe(false);
+    expect(needFallbackEnd({ ...base, overSince: 8_000 })).toBe(false);
+    expect(needFallbackEnd({ ...base, overSince: 6_900 })).toBe(true);
+    expect(needFallbackEnd({ ...base, rejoinedWithoutMatchSince: 6_900 })).toBe(true);   // came back and the match was gone
+    expect(needFallbackEnd({ ...base, overSince: 0, endShown: true })).toBe(false);
   });
 });

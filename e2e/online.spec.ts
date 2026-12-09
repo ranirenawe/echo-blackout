@@ -66,3 +66,19 @@ test('two browsers find each other, play, and both reach the end screen', async 
   }
   expect(errors).toEqual([]);
 });
+
+test('the upgrade cards stay up for the whole pick phase online', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await guestName(page);
+  await page.click('[data-act=mode][data-id=blackout]');
+  await page.click('[data-act=find]');
+  await expect(page.locator('#queue')).toHaveClass(/hidden/, { timeout: 25_000 });      // a bot joins after 15 s
+  await expect.poll(async () => (await match(page))?.state, { timeout: 10_000 }).toBe('play');
+  await expect(page.locator('#pick')).not.toHaveClass(/hidden/, { timeout: 60_000 });   // the first loop ends
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#pick')).not.toHaveClass(/hidden/);                         // still there: the server waits for us
+  await page.keyboard.press('1');
+  await expect(page.locator('#pick')).toHaveClass(/hidden/, { timeout: 10_000 });
+  await expect.poll(async () => (await match(page))?.state, { timeout: 10_000 }).toBe('play');
+});

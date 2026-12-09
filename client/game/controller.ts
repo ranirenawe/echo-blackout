@@ -105,6 +105,8 @@ export interface EndInfo {
   ups: number; gems: number; rpBefore: number; names: string[]; online: boolean;
   /** Offline practice on an online account: no rewards. */
   practice?: boolean;
+  /** Shown instead of the rewards (when the server's result never arrived). */
+  note?: string;
 }
 function showEnd(){
   releaseMouse();
@@ -135,7 +137,8 @@ export function showEndScreen(e: EndInfo){
   }
   $('endTitle').innerHTML = endTitle(r, e.mode, e.forfeit);
   $('endScore').textContent = scoreText;
-  if (e.practice){ $('endRewards').innerHTML = '<div class="mut">Practice match: no rewards. Rewards come from online matches (Find match).</div>'; $('end').classList.remove('hidden'); ambientStop(); sfxNow(!e.forfeit && r.result === 'win' ? 'win' : 'lose'); return; }
+  const note = e.note ?? (e.practice ? 'Practice match: no rewards. Rewards come from online matches (Find match).' : null);
+  if (note){ $('endRewards').innerHTML = `<div class="mut">${note}</div>`; $('end').classList.remove('hidden'); ambientStop(); sfxNow(!e.forfeit && r.result === 'win' ? 'win' : 'lose'); return; }
   $('endRewards').innerHTML = `<div>+${r.xp} XP${r.boostUsed ? ' (2× boost)' : ''} &nbsp; <span class="gold">+${r.coins} coins</span>${e.gems ? ` &nbsp; <span class="gem">+${e.gems} gem</span>` : ''}</div>` +
     rankLine + (e.ups ? `<div class="gold">LEVEL UP! You're level ${PROFILE.level} · +${e.ups} upgrade pick${e.ups > 1 ? 's' : ''} in the skill tree</div>` : `<div class="mut">${PROFILE.xp}/${xpNeed(PROFILE.level)} XP to level ${PROFILE.level + 1}</div>`);
   $('end').classList.remove('hidden');

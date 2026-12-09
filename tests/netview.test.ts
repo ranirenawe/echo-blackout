@@ -12,7 +12,7 @@ const FRAME = 1000 / 60, LAG = 80;
  * A real server Room on a manual clock and one browser view of it, with LAG ms of
  * network delay each way. `inputFor(frame)` scripts the viewer's controls.
  */
-function harness(queue: string, slots: number[], viewer: number, inputFor: (f: number) => Input | null, opts: { drop?: (seq: number) => boolean; seed?: number } = {}){
+function harness(queue: string, slots: number[], viewer: number, inputFor: (f: number) => Input | null, opts: { drop?: (seq: number) => boolean; seed?: number; autoPick?: boolean } = {}){
   const clock = manualClock();
   const toClient: { at: number; m: ServerMsg }[] = [], toServer: { at: number; seq: number; i: Input }[] = [];
   let view: NetView | null = null, paused = false;
@@ -22,6 +22,7 @@ function harness(queue: string, slots: number[], viewer: number, inputFor: (f: n
   const acks: { ack: number; x: number; y: number }[] = [];
   const predictedAt = new Map<number, { x: number; y: number }>();
   let frame = 0;
+  const picks: number[] = [];          // snapshot count when each pick message arrived
   function step(){
     clock.advance(FRAME); frame++;
     while (toServer.length && toServer[0].at <= clock.now()){ const p = toServer.shift()!; room.input('u' + viewer, p.seq, p.i); }
@@ -29,7 +30,7 @@ function harness(queue: string, slots: number[], viewer: number, inputFor: (f: n
       const { m } = toClient.shift()!;
       if (m.t === 'start') view = new NetView(m.match);
       else if (m.t === 'snap' && view){ view.onSnapshot(m.s, clock.now()); if (m.s.me) acks.push({ ack: m.s.ack, x: m.s.me.x, y: m.s.me.y }); }
-      else if (m.t === 'pick') room.pick('u' + viewer, 0);
+      else if (m.t === 'pick'){ picks.push(view ? view.received : 0); if (opts.autoPick !== false) room.pick('u' + viewer, 0); }
     }
     if (!view) return;
     const inp = view.g.state === 'play' ? inputFor(frame) : null;
@@ -40,7 +41,7 @@ function harness(queue: string, slots: number[], viewer: number, inputFor: (f: n
     }
     view.frame(clock.now());
   }
-  return { step, room, clock, acks, predictedAt, get view(){ return view!; }, pause(v: boolean){ paused = v; } };
+  return { step, room, clock, acks, predictedAt, picks, get view(){ return view!; }, pause(v: boolean){ paused = v; } };
 }
 
 const walk = (f: number): Input => ({ mx: Math.cos(f / 40), my: Math.sin(f / 65), aim: f / 30, shoot: false, light: true, skill: false, sneak: f % 300 > 260 });
@@ -143,3 +144,45 @@ describe('NetView events', () => {
 });
 
 export type { MatchInfo };
+
+describe('NetView pick screen timing', () => {
+  for (const autoPick of [true, false]) it(`keeps the cards up for the whole pick phase (${autoPick ? 'quick pick' : 'timer runs out'})`, () => {
+    let checkedPhases = 0;
+    for (const seed of [1, 2, 3]){
+      const h = harness('blackout', [0], 0, f => ({ ...walk(f), shoot: true }), { seed, autoPick });
+      let open = false, closedAfter = 0;
+      for (let i = 0; i < 9000; i++){
+        h.step();
+        if (!h.view) continue;
+        if (h.picks.length && !open && h.view.pickPhaseOver(h.picks[h.picks.length - 1]) === false){ open = true; closedAfter = 0; }
+        if (open){
+          const over = h.view.pickPhaseOver(h.picks[h.picks.length - 1]);
+          if (h.room.g.state === 'pick') expect(over).toBe(false);          // never closes while the server still waits
+          if (over){ open = false; checkedPhases++; h.picks.length = 0; }
+          else if (h.room.g.state === 'play' && ++closedAfter > 40) throw new Error('the pick screen never closed');
+        }
+        if (checkedPhases >= 2 * seed) break;
+      }
+    }
+    expect(checkedPhases).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('NetView kill identity', () => {
+  it('knows who killed you even when you never saw them (no "You killed You")', () => {
+    let kills = 0;
+    for (const seed of [1, 2, 3, 4]){
+      const h = harness('blackout', [0], 0, () => ({ mx: 0, my: 0, aim: 0, shoot: false, light: false, skill: false }), { seed });
+      for (let i = 0; i < 6000; i++){
+        h.step();
+        const g = h.view?.g;
+        if (g && g.state === 'replay' && g.kill){
+          expect(g.kill.killer).not.toBe(g.kill.victim);
+          expect([g.player, ...g.bots].some(e => e.id === g.kill!.killer.id)).toBe(true);   // effects can find the killer by id
+          kills++; break;
+        }
+      }
+    }
+    expect(kills).toBeGreaterThanOrEqual(3);
+  });
+});

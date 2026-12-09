@@ -64,12 +64,48 @@ describe('Room', () => {
     const r = setup('blackout', [0]);
     r.clock.advance(17);
     const before = r.msgs('u0', 'snap').length;
-    for (let s = 1; s <= 9; s++) r.room.input('u0', s, still);
+    for (let s = 1; s <= 4; s++) r.room.input('u0', s, still);     // a small bunch (a big burst is skipped ahead, see below)
     r.clock.advance(400);
     const acks = r.msgs('u0', 'snap').slice(before).map(m => (m as Extract<ServerMsg, { t: 'snap' }>).s.ack);
     for (let k = 1; k < acks.length; k++) expect(acks[k] - acks[k - 1]).toBeLessThanOrEqual(3);   // 3 ticks per snapshot
     expect(acks[0]).toBeLessThanOrEqual(3);
-    expect(acks[acks.length - 1]).toBe(9);       // all applied, then the last one is held
+    expect(acks[acks.length - 1]).toBe(4);       // all applied, then the last one is held
+  });
+
+  it('catches up after a burst of inputs instead of staying behind', () => {
+    const r = setup('blackout', [0]);
+    r.clock.advance(17);
+    for (let s = 1; s <= 15; s++) r.room.input('u0', s, still);      // a frame hitch sends 15 at once
+    r.clock.advance(17 * 3);
+    let seq = 16;
+    for (let k = 0; k < 30; k++){ r.room.input('u0', seq++, still); r.clock.advance(1000 / 60); }
+    const sn = r.msgs('u0', 'snap'), last = (sn[sn.length - 1] as Extract<ServerMsg, { t: 'snap' }>).s.ack;
+    expect(seq - 1 - last).toBeLessThanOrEqual(3);                     // at most ~2 inputs queued, not 8
+  });
+
+  it('drops inputs left over from the previous phase (no stray shot when the next loop starts)', () => {
+    const r = setup('blackout', [0]);
+    r.clock.advance(17);
+    for (let s = 1; s <= 6; s++) r.room.input('u0', s, { ...still, shoot: true });
+    r.room.g.state = 'pick';                       // the round ends with inputs still queued
+    r.clock.advance(50);
+    r.room.g.state = 'play';
+    const before = r.room.g.player.cd;
+    r.clock.advance(50);
+    expect(r.room.g.player.cd).toBe(before);       // nothing fired
+  });
+
+  it('goes idle when inputs stop', () => {
+    const r = setup('blackout', [0]);
+    r.clock.advance(17);
+    r.room.input('u0', 1, { ...still, mx: 1 });
+    r.clock.advance(100);
+    const x0 = r.room.g.player.x;
+    r.clock.advance(400);                                               // no input for 400 ms
+    const x1 = r.room.g.player.x;
+    r.clock.advance(300);
+    expect(r.room.g.player.x).toBe(x1);                                 // idle: no longer walking on the old input
+    expect(x1).toBeGreaterThan(x0);
   });
 
   it('continues after the pick timer runs out with no pick', () => {

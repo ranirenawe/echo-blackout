@@ -55,6 +55,8 @@ export interface NetSnapshot {
   kill: { killer: number; victim: number } | null;
   /** Your upgrades this match. */
   owned: string[];
+  /** The current character's actor id for every slot (server order), so a kill by someone you never saw still has a name. */
+  chars: number[];
   /** Echoes per team. */
   echoes: number[];
   /** Ticks left of the rewind effect, and of STASIS per team. */
