@@ -6,6 +6,8 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { authRoutes } from './auth';
 import type { Db } from './db';
+import { realClock, type Clock } from './game/clock';
+import { attachGame } from './ws';
 import { progressRoutes } from './progressRoutes';
 
 export interface AppOptions {
@@ -14,6 +16,8 @@ export interface AppOptions {
    *  right-most X-Forwarded-For entries are trusted, so clients can't fake their address.
    *  0 = no proxy: use the socket address. */
   proxyHops?: number;
+  /** Time source for matches (tests pass a manual clock). */
+  clock?: Clock;
 }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
@@ -36,5 +40,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await app.register(rateLimit, { global: false });
   const { requireUser } = authRoutes(app, opts.db);
   progressRoutes(app, opts.db, requireUser);
+  const game = attachGame(app, { db: opts.db, allowedOrigin: opts.allowedOrigin, clock: opts.clock ?? realClock });
+  app.addHook('onClose', async () => game.close());
   return app;
 }

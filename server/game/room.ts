@@ -108,6 +108,8 @@ export class Room {
     if (this.g.state === 'pick' && !this.g.picked[s.seat.slot]) this.sendPick(s);
     return true;
   }
+  /** Stops the match without results (server shutting down). */
+  abort(){ this.close(); }
   hasSeat(userId: string){ const s = this.seats.get(userId); return !!s && !s.gone && !this.over; }
 
   // ---------- the loop ----------
