@@ -159,7 +159,7 @@ Every purchase runs in one transaction with the profile row locked, and the data
 
 Everything runs on free plans:
 
-- **Client:** GitHub Pages, built by `.github/workflows/deploy.yml`. The repo variable `VITE_SERVER_URL` points it at the server; without it the site is offline-only.
+- **Client:** GitHub Pages, built by `.github/workflows/deploy.yml`. `VITE_SERVER_URL` in that workflow points it at the server; without it the site is offline-only.
 - **Server:** a Render web service described by [`render.yaml`](render.yaml) (Frankfurt, Node 22, health check `/health`).
 - **Database:** Neon Postgres (Frankfurt). Its connection string is set as `DATABASE_URL` in Render, never in the repo.
 
