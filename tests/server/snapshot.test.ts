@@ -95,3 +95,21 @@ describe('eventsFor', () => {
     expect(eventsFor(g, 1, [far])).toEqual([far]);   // your own team's skills always reach you
   });
 });
+
+describe('match details for the HUD', () => {
+  it('reports sudden death, kill-cam ids, your upgrades, echo counts and timers', () => {
+    let sawKill = false, sawOwned = false;
+    const g = playAndCheck('blackout', 15, 40_000, (g2, s) => {
+      expect(s.sudden).toBe(g2.sudden);
+      expect(s.echoes).toEqual([0, 1].map(t => g2.echoRecs.filter(r => r.team === t).length));
+      expect(s.owned).toEqual(g2.owned[0]);
+      expect(s.frozen).toEqual(g2.frozen);
+      expect(s.rewindT).toBe(g2.rewindT);
+      if (g2.state === 'replay' && g2.kill){ expect(s.kill).toEqual({ killer: g2.kill.killer.id, victim: g2.kill.victim.id }); sawKill = true; }
+      else expect(s.kill).toBeNull();
+      if (s.owned.length) sawOwned = true;
+    });
+    expect(g.state).toBe('over');
+    expect(sawKill).toBe(true); expect(sawOwned).toBe(true);
+  });
+});

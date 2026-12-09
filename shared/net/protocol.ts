@@ -44,6 +44,16 @@ export interface NetSnapshot {
   zones: { x: number; y: number; r: number; t: number }[];
   /** What happened since the previous snapshot, as far as your team can tell. */
   events: SimEvent[];
+  // For the HUD:
+  sudden: boolean;
+  /** During the kill-cam: who killed whom (actor ids). Otherwise null. */
+  kill: { killer: number; victim: number } | null;
+  /** Your upgrades this match. */
+  owned: string[];
+  /** Echoes per team. */
+  echoes: number[];
+  /** Ticks left of the rewind effect, and of STASIS per team. */
+  rewindT: number; frozen: number[];
 }
 export interface UpgradeCard { id: string; name: string; desc: string }
 
