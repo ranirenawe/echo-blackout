@@ -9,19 +9,32 @@ import { ECHO_DMG } from './upgrades';
 import { collide, inWall } from '../world/geometry';
 import type { Entity, Game, Input } from '../types';
 
-export function stepEntity(g: Game, e: Entity, inp: Input){
-  if (!e.alive) return;
+/**
+ * Movement only: speed (boost, sneak, dash), position, walking animation, walls (and PHASE),
+ * history, facing and flashlight. Shared by the server's simulation and the
+ * browser's prediction of your own character, so both move you identically.
+ * Returns where a footstep sounded this tick (before wall collision), or null.
+ */
+export function moveEntity(g: Pick<Game, 'world'>, e: Entity, inp: Input): [number, number] | null {
   const st = e.stats;
-  let sp = st.speed * (e.fx.speed > 0 ? 1.4 : 1) * (inp.sneak ? 0.55 : 1), mx = inp.mx, my = inp.my;
+  let sp = st.speed * (e.fx.speed > 0 ? 1.4 : 1) * (inp.sneak ? 0.55 : 1), mx = inp.mx, my = inp.my, step: [number, number] | null = null;
   e.sneak = !!inp.sneak; e.moving = Math.hypot(mx, my) > 0.1 || e.dashT > 0;
   if (e.dashT > 0){ e.dashT--; mx = e.dx; my = e.dy; sp *= 3.2; }
   e.x += mx * sp; e.y += my * sp; e.walk = (e.walk || 0) + Math.hypot(mx, my) * sp;
-  if (!e.sneak && e.moving){ e.stepAcc = (e.stepAcc || 0) + Math.hypot(mx, my) * sp; if (e.stepAcc > 34){ e.stepAcc = 0; emit(g, {type: 'step', by: e.id, x: e.x, y: e.y, echo: e.isEcho}); } }
+  if (!e.sneak && e.moving){ e.stepAcc = (e.stepAcc || 0) + Math.hypot(mx, my) * sp; if (e.stepAcc > 34){ e.stepAcc = 0; step = [e.x, e.y]; } }
   if (e.hitT > 0) e.hitT--;
-  if (e.phaseT > 0) e.phaseT--;
+  if (e.phaseT > 0) e.phaseT--;      // PHASE (walk through walls) ends before this tick's wall check
   collide(g.world, e);
   e.hist.push([e.x, e.y]); if (e.hist.length > 180) e.hist.shift();
   e.ang = inp.aim; e.light = inp.light !== false;
+  return step;
+}
+
+export function stepEntity(g: Game, e: Entity, inp: Input){
+  if (!e.alive) return;
+  const st = e.stats;
+  const step = moveEntity(g, e, inp);
+  if (step) emit(g, {type: 'step', by: e.id, x: step[0], y: step[1], echo: e.isEcho});
   if (e.cd > 0) e.cd--;
   if (e.flash > 0) e.flash--;
   for (const k in e.fx) if (e.fx[k] > 0) e.fx[k]--;

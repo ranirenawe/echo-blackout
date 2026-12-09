@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { afterRound, createMatch, type PlayerSetup } from '../shared/sim/match';
+import { moveEntity, stepEntity } from '../shared/sim/simulation';
 import { tick } from '../shared/sim/tick';
 import { choosePick, enterPickPhase, resolvePickPhase } from '../shared/sim/upgrades';
 import type { Game } from '../shared/types';
@@ -71,3 +72,35 @@ describe('humans in chosen slots', () => {
     expect(bob.rec.length).toBe(before + 1);
   });
 });
+
+/** Every actor's position, hp and facing after a bot match, as one hash. Pins the simulation's exact behaviour. */
+function fingerprint(queue: string, seed: number){
+  const g = createMatch({ queue, seed, humans: [setup] });
+  for (let i = 0; i < 4000; i++) step(g);
+  const s = [g.player, ...g.bots, ...g.echoes].map(e => `${e.x.toFixed(3)},${e.y.toFixed(3)},${e.hp},${e.ang.toFixed(3)}`).join('|') + `#${g.score}#${g.tick}`;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(16);
+}
+
+describe('moveEntity', () => {
+  it('moves a character exactly like the full simulation step does', () => {
+    const A = createMatch({ queue: 'blackout', seed: 21, humans: [setup] }), B = createMatch({ queue: 'blackout', seed: 21, humans: [setup] });
+    let sounds = 0;
+    for (let i = 0; i < 400; i++){
+      const inp = { mx: Math.cos(i / 30), my: Math.sin(i / 47), aim: i / 50, shoot: false, light: i % 90 < 60, skill: false, sneak: i % 200 > 150 };
+      stepEntity(A, A.player, inp);
+      if (moveEntity(B, B.player, inp)) sounds++;
+    }
+    for (const k of ['x', 'y', 'ang', 'walk', 'light'] as const) expect(B.player[k]).toBe(A.player[k]);
+    expect(sounds).toBe(A.events.filter(e => e.type === 'step' && e.by === A.player.id).length);
+  });
+});
+
+describe('simulation fingerprint', () => {
+  it('stays exactly the same across refactors', () => {
+    const got = ['blackout', 'duo', 'arena'].flatMap(q => [1, 2, 3].map(s => fingerprint(q, s)));
+    expect(got).toEqual(FINGERPRINTS);
+  });
+});
+const FINGERPRINTS: string[] = ["df432552","65b7a59c","3807ba09","7628c18e","5f58bad0","76f0c6f8","868f0ff7","2bd2a86d","e72f0f91"];
