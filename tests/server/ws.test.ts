@@ -92,6 +92,48 @@ describe('WebSocket /play', () => {
     b.ws.close();
   });
 
+  it('a double Find match cannot seat one account in two matches', async () => {
+    const x = await signedIn(), a = await signedIn(), y = await signedIn();
+    x.send({ t: 'queue', queue: 'blackout' }); await x.waitFor(m => m.t === 'queued');
+    a.send({ t: 'queue', queue: 'blackout' }); a.send({ t: 'queue', queue: 'blackout' });
+    await a.waitFor(m => m.t === 'start');
+    await new Promise(r => setTimeout(r, 200));
+    y.send({ t: 'queue', queue: 'blackout' });
+    await new Promise(r => setTimeout(r, 300));
+    expect(a.got.filter(m => m.t === 'start')).toHaveLength(1);
+    expect(y.got.some(m => m.t === 'start')).toBe(false);
+    for (const c of [x, a, y]) c.ws.close();
+  });
+
+  it('queue then cancel right away leaves you out of matches', async () => {
+    const a = await signedIn(), b = await signedIn();
+    a.send({ t: 'queue', queue: 'blackout' }); a.send({ t: 'cancel' });
+    await new Promise(r => setTimeout(r, 200));
+    b.send({ t: 'queue', queue: 'blackout' });
+    await new Promise(r => setTimeout(r, 300));
+    expect(b.got.some(m => m.t === 'start')).toBe(false);
+    a.ws.close(); b.ws.close();
+  });
+
+  it('queue then closing the tab right away leaves no ghost in the queue', async () => {
+    const a = await signedIn(), b = await signedIn();
+    a.send({ t: 'queue', queue: 'blackout' }); a.ws.close();
+    await new Promise(r => setTimeout(r, 200));
+    b.send({ t: 'queue', queue: 'blackout' });
+    await new Promise(r => setTimeout(r, 300));
+    expect(b.got.some(m => m.t === 'start')).toBe(false);
+    b.ws.close();
+  });
+
+  it('a tab that closes while signing in does not kick your open tab', async () => {
+    const a = await signedIn();
+    const quick = client(); await quick.opened;
+    quick.send({ t: 'hello', token: a.token }); quick.ws.close();
+    await new Promise(r => setTimeout(r, 300));
+    expect(a.ws.readyState).toBe(WebSocket.OPEN);
+    a.ws.close();
+  });
+
   it('closes a socket that floods inputs', async () => {
     const c = await signedIn();
     const input = { mx: 0, my: 0, aim: 0, shoot: false, light: true, skill: false };

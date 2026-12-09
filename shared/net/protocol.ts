@@ -52,7 +52,7 @@ export type ServerMsg =
   | { t: 'queued'; queue: string; since: number }
   | { t: 'start'; match: MatchInfo }
   | { t: 'snap'; s: NetSnapshot }
-  | { t: 'pick'; offers: UpgradeCard[]; endsAt: number }
+  | { t: 'pick'; offers: UpgradeCard[]; msLeft: number }   // time left to choose
   | { t: 'end'; rewards: Rewards; levelsGained: number; profile: Profile }
   | { t: 'pong'; at: number }
   | { t: 'error'; code: string };

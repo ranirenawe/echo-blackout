@@ -19,13 +19,20 @@ function teamOfId(g: Game, id: number): number | undefined {
   return allActors(g).find(a => a.id === id)?.team;
 }
 
+/** How far sounds carry, as in the offline game (client/game/fx.ts). */
+export const HEAR_STEP = 520, HEAR_SHOT = 1100;
+
 /** Events the viewer's team may learn about. Call every tick, before positions move on. */
 export function eventsFor(g: Game, team: number, events: readonly SimEvent[]): SimEvent[] {
   const ours = (id: number) => teamOfId(g, id) === team;
   const seen = (x: number, y: number) => teamSees(g, team, x, y);
+  const ears = [g.player, ...g.bots].filter(o => o.team === team && o.alive);
+  const heard = (x: number, y: number, range: number) => ears.some(o => Math.hypot(o.x - x, o.y - y) <= range);
   return events.filter(e => {
     switch (e.type){
-      case 'shot': case 'step': case 'wallHit':           // heard by everyone
+      case 'step': return ours(e.by) || heard(e.x, e.y, HEAR_STEP);   // heard nearby, not across the map
+      case 'shot': return ours(e.by) || heard(e.x, e.y, HEAR_SHOT);
+      case 'wallHit':                                    // only marks where a bullet stopped
       case 'kill': case 'dropSpawn':                     // shown to everyone
       case 'pickPhase': case 'loopStart': case 'rewind': case 'matchEnd':
         return true;

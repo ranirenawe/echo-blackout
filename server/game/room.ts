@@ -36,7 +36,8 @@ export interface SeatResult { userId: string; slot: number; rewards: Rewards; qu
 interface SeatState {
   seat: Seat; send: ((m: ServerMsg) => void) | null;
   lastSeq: number; input: Input | null; events: SimEvent[];
-  leftAt: number | null; gone: boolean;   // gone: surrendered, or away longer than REJOIN_MS
+  leftAt: number | null; gone: boolean;   // gone: settled (surrendered, away longer than REJOIN_MS, or match over)
+  stopAway: (() => void) | null;          // the 60 s rejoin timer
 }
 
 export interface RoomOptions {
@@ -61,7 +62,7 @@ export class Room {
     this.g = createMatch({ queue: opts.queue, seed: opts.seed, humans: opts.seats.map(s => ({
       name: s.name, slot: s.slot, trail: s.profile.trail, look: lookOf(s.profile.skin),
       loadout: { nodes: s.profile.nodes, gun: s.profile.gun, skill: s.profile.skill } })) });
-    for (const seat of opts.seats) this.seats.set(seat.userId, { seat, send: seat.send, lastSeq: -1, input: null, events: [], leftAt: null, gone: false });
+    for (const seat of opts.seats) this.seats.set(seat.userId, { seat, send: seat.send, lastSeq: -1, input: null, events: [], leftAt: null, gone: false, stopAway: null });
     for (const s of this.seats.values()) this.sendTo(s, { t: 'start', match: this.info(s.seat) });
     this.started = opts.clock.now();
     this.drainEvents();
@@ -83,6 +84,10 @@ export class Room {
     const s = this.seats.get(userId);
     if (!s || s.gone || this.g.state !== 'pick') return;
     choosePick(this.g, s.seat.slot, index);
+    this.checkPickDone();
+  }
+  /** Ends the pick phase early once every connected player has picked. */
+  private checkPickDone(){
     const waiting = [...this.seats.values()].some(o => !o.gone && o.send && !this.g.picked[o.seat.slot]);
     if (!waiting) this.endPick();
   }
@@ -97,13 +102,21 @@ export class Room {
     const s = this.seats.get(userId);
     if (!s || s.gone || !s.send) return;
     s.send = null; s.input = null; s.leftAt = this.opts.clock.now();
+    // Not back within 60 s: the seat is settled now (a ranked loss), and they are free to queue again.
+    s.stopAway = this.opts.clock.after(REJOIN_MS, () => {
+      if (s.send || s.gone || this.over) return;
+      this.finishSeat(s, this.g.ranked);
+      if (![...this.seats.values()].some(o => !o.gone)) this.close();
+    });
+    if (this.g.state === 'pick') this.checkPickDone();
   }
   /** Puts a returning player back in their seat. False if there is no seat to return to. */
   reconnect(userId: string, send: (m: ServerMsg) => void): boolean {
     const s = this.seats.get(userId);
     if (!s || s.gone || this.over) return false;
-    if (s.leftAt !== null && this.opts.clock.now() - s.leftAt > REJOIN_MS){ s.gone = true; return false; }
-    s.send = send; s.leftAt = null; s.events = [];
+    s.stopAway?.(); s.stopAway = null;
+    // A reloaded page counts its inputs from 0 again.
+    s.send = send; s.leftAt = null; s.events = []; s.lastSeq = -1; s.input = null;
     this.sendTo(s, { t: 'start', match: this.info(s.seat) });
     if (this.g.state === 'pick' && !this.g.picked[s.seat.slot]) this.sendPick(s);
     return true;
@@ -115,14 +128,17 @@ export class Room {
   // ---------- the loop ----------
   private step(){
     this.ran++;
+    try { this.stepUnsafe(); }
+    catch (e){
+      // A bug in one match must never take down the others (this runs inside a timer).
+      console.error(`room ${this.id}: crashed, closing it`, e);
+      this.close();
+    }
+  }
+  private stepUnsafe(){
     const g = this.g, inputs = new Map<number, Input>();
     for (const s of this.seats.values()) if (s.send && s.input) inputs.set(s.seat.slot, s.input);
-    try {
-      tick(g, inputs);
-    } catch (e){
-      console.error(`room ${this.id}: simulation error`, e);
-      return this.close();
-    }
+    tick(g, inputs);
     this.drainEvents();
     if (this.over) return;
     if (++this.steps % SNAP_EVERY === 0) for (const s of this.seats.values()){
@@ -156,7 +172,7 @@ export class Room {
   }
   private sendPick(s: SeatState){
     const offers = (this.g.offers[s.seat.slot] ?? []).map(u => ({ id: u.id, name: u.name, desc: u.desc }));
-    this.sendTo(s, { t: 'pick', offers, endsAt: this.pickEndsAt });
+    this.sendTo(s, { t: 'pick', offers, msLeft: Math.max(0, Math.round(this.pickEndsAt - this.opts.clock.now())) });
   }
   private endPick(){
     this.stopPick?.(); this.stopPick = null;
@@ -196,6 +212,7 @@ export class Room {
     if (this.over) return;
     this.over = true;
     this.stopLoop(); this.stopPick?.();
+    for (const s of this.seats.values()){ s.stopAway?.(); s.stopAway = null; }
     try { this.opts.onClose(); } catch (e){ console.error(`room ${this.id}: onClose failed`, e); }
   }
 

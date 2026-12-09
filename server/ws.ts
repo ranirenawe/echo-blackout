@@ -82,13 +82,20 @@ export function attachGame(app: FastifyInstance, opts: { db: Db; allowedOrigin: 
     const helloTimer = setTimeout(() => { if (!me) ws.close(CLOSE.auth, 'hello expected'); }, HELLO_MS);
     const err = (code: string) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ t: 'error', code } satisfies ServerMsg)); };
 
-    ws.on('message', async (data, isBinary) => {
+    // One message at a time per socket, so a message can't overtake one that is still waiting on the database.
+    let chain = Promise.resolve();
+    ws.on('message', (data, isBinary) => { chain = chain.then(() => handle(data, isBinary)); });
+    /** After an await: is this socket still the player's live connection? */
+    const live = () => ws.readyState === ws.OPEN && (!me || players.get(me.user.id) === me);
+
+    async function handle(data: unknown, isBinary: boolean){
       try {
         const m = isBinary ? null : parseClientMsg(String(data));
         if (!m) return err('bad_message');
         if (!me){
           if (m.t !== 'hello') return err('hello_first');
           const user = await userForToken(db, m.token);
+          if (ws.readyState !== ws.OPEN) return;   // closed while we were checking: don't touch the player's other tabs
           if (!user){ ws.close(CLOSE.auth, 'bad token'); return; }
           clearTimeout(helloTimer);
           const old = players.get(user.id);
@@ -106,6 +113,7 @@ export function attachGame(app: FastifyInstance, opts: { db: Db; allowedOrigin: 
           case 'queue': {
             if (room) return err('in_match');
             const profile = await loadProfile(db, uid);
+            if (!live() || roomOf.has(uid)) return;   // closed, replaced, or matched meanwhile
             matchmaker.join({ userId: uid, name: me.user.name, profile, send: msg => sendTo(uid, msg) }, m.queue);
             return;
           }
@@ -123,7 +131,7 @@ export function attachGame(app: FastifyInstance, opts: { db: Db; allowedOrigin: 
         app.log.error({ err: e }, 'websocket message failed');
         err('server_error');
       }
-    });
+    }
 
     ws.on('close', () => {
       clearTimeout(helloTimer);

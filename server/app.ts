@@ -41,6 +41,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const { requireUser } = authRoutes(app, opts.db);
   progressRoutes(app, opts.db, requireUser);
   const game = attachGame(app, { db: opts.db, allowedOrigin: opts.allowedOrigin, clock: opts.clock ?? realClock });
-  app.addHook('onClose', async () => game.close());
+  // preClose: sockets must be closed before the HTTP server can finish closing.
+  app.addHook('preClose', async () => game.close());
   return app;
 }

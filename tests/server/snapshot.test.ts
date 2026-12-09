@@ -72,10 +72,21 @@ describe('eventsFor', () => {
   const g = createMatch({ queue: 'blackout', seed: 1, humans: [human(0), human(1)] });
   const enemy = g.bots[0];
   it('passes sounds and round events to everyone', () => {
-    const ev: SimEvent[] = [{ type: 'shot', tick: 0, by: enemy.id, x: 1, y: 1, ang: 0, gun: 'rifle', echo: false },
+    const ev: SimEvent[] = [{ type: 'shot', tick: 0, by: enemy.id, x: g.player.x, y: g.player.y, ang: 0, gun: 'rifle', echo: false },
       { type: 'loopStart', tick: 0, loop: 1 }, { type: 'kill', tick: 0, victim: 1, killer: 2, x: 0, y: 0, vx: 0, vy: 0 }];
     expect(eventsFor(g, 0, ev)).toEqual(ev);
   });
+  it('lets you hear footsteps and shots only within hearing range, like the offline game', () => {
+    const me = g.player; me.alive = true;
+    const near = { x: me.x + 300, y: me.y }, far = { x: me.x + 2000, y: me.y };
+    const step = (p: { x: number; y: number }): SimEvent => ({ type: 'step', tick: 0, by: enemy.id, x: p.x, y: p.y, echo: false });
+    const shot = (p: { x: number; y: number }): SimEvent => ({ type: 'shot', tick: 0, by: enemy.id, x: p.x, y: p.y, ang: 0, gun: 'rifle', echo: false });
+    expect(eventsFor(g, 0, [step(near), step(far)])).toEqual([step(near)]);
+    expect(eventsFor(g, 0, [shot({ x: me.x + 1000, y: me.y }), shot(far)])).toEqual([shot({ x: me.x + 1000, y: me.y })]);
+    const own: SimEvent = { type: 'step', tick: 0, by: me.id, x: me.x, y: me.y, echo: false };
+    expect(eventsFor(g, 0, [own])).toEqual([own]);
+  });
+
   it('hides an enemy skill used where your team cannot see', () => {
     g.player.light = false; g.player.x = 100; g.player.y = 100;
     const far: SimEvent = { type: 'skill', tick: 0, by: enemy.id, skill: 'dash', x: g.world.w - 60, y: g.world.h - 60 };

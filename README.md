@@ -97,11 +97,11 @@ The server runs the same simulation as the browser and is the only authority on 
 
 1. **Matchmaking.** `Find match` puts you in that mode's queue. A match starts as soon as it is full, or 15 seconds after the first player joined, with bots taking the empty slots. Humans are spread over both teams, so people play each other. Ranked queues match players within one tier at first and any tier after 7.5 seconds, and rank points only move when a real person was on the other team.
 2. **The match.** Each browser sends its controls (with a sequence number) up to 60 times a second; the server steps the simulation at 60 Hz with everyone's newest controls and sends each player a snapshot 20 times a second, acknowledging the last input it applied (for client-side prediction).
-3. **Fog of war on the server.** A snapshot only contains the enemies, echoes, decoys and bullets your team can see at that moment, and events are filtered by what your team could see where they happened. A modified client has nothing hidden to reveal. Sounds (shots, footsteps) still reach everyone, as the game's rules intend.
-4. **Leaving.** If you disconnect, a bot plays your character and you can rejoin within 60 seconds; a second tab takes over your seat. Surrendering is leaving with a loss. In ranked, not coming back counts as a loss.
+3. **Fog of war on the server.** A snapshot only contains the enemies, echoes, decoys and bullets your team can see at that moment, and events are filtered by what your team could see where they happened. A modified client has nothing hidden to reveal. Sounds still give positions away, but only within hearing range, as in the single-player game: footsteps within 520 px of someone on your team, shots within 1100 px.
+4. **Leaving.** If you disconnect, a bot plays your character and you can rejoin within 60 seconds; a second tab takes over your seat. After 60 seconds away your seat is settled (in ranked, as a loss) and you are free to queue again. Surrendering is leaving with a loss.
 5. **Rewards** are computed on the server when the match ends and saved in one transaction; the client never sends them.
 
-The server also defends itself: the WebSocket only accepts the game's own website, the first message must sign in within 5 seconds, every message is validated (`shared/net/protocol.ts`), and a socket sending more than 90 inputs a second is closed.
+The server also defends itself: each socket's messages are handled strictly in order (so a double-click or a quick close can't seat one account twice), the WebSocket only accepts the game's own website, the first message must sign in within 5 seconds, every message is validated (`shared/net/protocol.ts`), and a socket sending more than 90 inputs a second is closed.
 
 **Capacity** (`npm run loadtest`: N matches whose seats all get fog-filtered snapshots, cost of one 60 Hz tick of all of them together; budget 16.7 ms):
 

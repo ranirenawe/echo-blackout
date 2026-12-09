@@ -59,7 +59,8 @@ export class Matchmaker {
         if (group.length < cap && waited < FILL_MS) break;
         this.entries = this.entries.filter(e => !group.includes(e));
         const slots = assignSlots(queue, group.length);
-        this.opts.startRoom(queue, group.map((e, i) => ({ userId: e.p.userId, name: e.p.name, profile: e.p.profile, send: m => e.p.send(m), slot: slots[i] })));
+        try { this.opts.startRoom(queue, group.map((e, i) => ({ userId: e.p.userId, name: e.p.name, profile: e.p.profile, send: m => e.p.send(m), slot: slots[i] }))); }
+        catch (err){ console.error(`matchmaker: could not start a ${queue} match`, err); }
       }
     }
   }

@@ -56,7 +56,7 @@ describe('Room', () => {
     for (let i = 0; i < 200 && !r.msgs('u0', 'pick').length; i++) r.clock.advance(1000);
     const pickMsg = r.msgs('u0', 'pick')[0] as Extract<ServerMsg, { t: 'pick' }>;
     expect(pickMsg.offers).toHaveLength(3);
-    expect(pickMsg.endsAt).toBeGreaterThan(r.clock.now() + 8000);   // a time 10 s after the phase began
+    expect(pickMsg.msLeft).toBeGreaterThan(9000); expect(pickMsg.msLeft).toBeLessThanOrEqual(10_000);
     const before = r.msgs('u0', 'snap').length;
     r.clock.advance(10_100);
     const s = r.msgs('u0', 'snap').slice(before).map(m => (m as Extract<ServerMsg, { t: 'snap' }>).s.state);
@@ -79,6 +79,46 @@ describe('Room', () => {
     r.room.disconnect('u1');
     r.clock.advance(61_000);
     expect(r.room.reconnect('u1', () => {})).toBe(false);
+  });
+
+  it('gives control back after a rejoin even though the new page counts inputs from 0', () => {
+    const r = setup('blackout', [0, 1]);
+    for (let s = 0; s < 500; s++) r.room.input('u0', s, still);
+    r.clock.advance(500);
+    r.room.disconnect('u0'); r.clock.advance(1000);
+    const got: ServerMsg[] = [];
+    r.room.reconnect('u0', m => { got.push(m); });
+    for (let s = 0; s <= 10; s++) r.room.input('u0', s, { ...still, mx: 1 });
+    r.clock.advance(200);
+    const snaps = got.filter(m => m.t === 'snap') as Extract<ServerMsg, { t: 'snap' }>[];
+    expect(snaps[snaps.length - 1].s.ack).toBe(10);
+  });
+
+  it('settles a seat that stays away 60 s: a ranked loss that coming back later cannot undo', () => {
+    const r = setup('solo', [0, 1], { seed: 3 });
+    r.clock.advance(1000);
+    r.room.disconnect('u1');
+    r.clock.advance(60_500);
+    expect(r.results.find(x => x.userId === 'u1')?.rewards).toMatchObject({ result: 'loss', xp: 30, coins: 20 });
+    expect(r.room.reconnect('u1', () => {})).toBe(false);
+    r.run(15 * 60_000);
+    expect(r.results.filter(x => x.userId === 'u1')).toHaveLength(1);
+  });
+
+  it('settles a casual seat that stays away 60 s too, so the player is free to queue again', () => {
+    const r = setup('blackout', [0, 1]);
+    r.clock.advance(1000);
+    r.room.disconnect('u1');
+    r.clock.advance(60_500);
+    expect(r.results.map(x => x.userId)).toEqual(['u1']);
+  });
+
+  it('a crash outside the simulation closes only that room', () => {
+    const r = setup('blackout', [0]);
+    r.clock.advance(100);
+    (r.room.g as unknown as { slots: unknown[] }).slots = [];   // snapshots/events will now throw
+    expect(() => r.clock.advance(500)).not.toThrow();
+    expect(r.isClosed()).toBe(true);
   });
 
   it('gives a surrendering player a loss right away, and a bot takes over', () => {
