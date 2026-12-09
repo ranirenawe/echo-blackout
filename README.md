@@ -93,6 +93,10 @@ server/                Node.js API (Fastify) + Postgres, for online play
 
 ## Online play
 
+| Menu | Queue | Online match |
+|---|---|---|
+| ![Online menu with Find match](docs/media/online-menu.png) | ![Queue screen](docs/media/queue.png) | ![An online match](docs/media/online-match.png) |
+
 The server runs the same simulation as the browser and is the only authority on what happens:
 
 1. **Matchmaking.** `Find match` puts you in that mode's queue. A match starts as soon as it is full, or 15 seconds after the first player joined, with bots taking the empty slots. Humans are spread over both teams, so people play each other. Ranked queues match players within one tier at first and any tier after 7.5 seconds, and rank points only move when a real person was on the other team.
@@ -102,6 +106,18 @@ The server runs the same simulation as the browser and is the only authority on 
 5. **Rewards** are computed on the server when the match ends and saved in one transaction; the client never sends them.
 
 The server also defends itself: each socket's messages are handled strictly in order (so a double-click or a quick close can't seat one account twice), the WebSocket only accepts the game's own website, the first message must sign in within 5 seconds, every message is validated (`shared/net/protocol.ts`), and a socket sending more than 90 inputs a second is closed.
+
+### In the browser: why online feels like offline
+
+The browser never waits for the server to move you, and never shows other players jumping 20 times a second:
+
+- **Prediction.** Your input moves your character at once, using the same `moveEntity` code the server runs (`shared/sim/simulation.ts`). The server applies every input exactly once, in order, one per tick, and each snapshot says which input it applied last (`ack`).
+- **Reconciliation.** On each snapshot the browser puts you where the server says, then replays the inputs the server hasn't applied yet. When both agree (almost always) nothing visibly changes; a test at 80 ms of lag checks that your predicted position matches the server's to within 0.5 px.
+- **Interpolation.** Everyone else is drawn 100 ms in the past, between the two snapshots around that moment, so they glide instead of stepping. If snapshots stop for a moment they hold still, then catch up smoothly.
+- **Perspective.** The renderer was written for "you are team 0, slot 0". `client/net/netView.ts` swaps your real team and slot with 0, so the existing renderer, HUD and effects draw online matches unchanged, whichever team you are on.
+- **Kill-cam.** The browser records the frames it drew and replays them; no extra traffic.
+
+`client/net/` holds this: `api.ts` (HTTP: guest account, shop, settings), `socket.ts` (WebSocket that reconnects by itself and measures ping), `netView.ts` (prediction, interpolation, perspective). A two-browser Playwright test (`e2e/online.spec.ts`) has two guests find each other, checks that one player's movement shows up in the other's browser in the right place, and surrenders both to the end screen.
 
 **Capacity** (`npm run loadtest`: N matches whose seats all get fog-filtered snapshots, cost of one 60 Hz tick of all of them together; budget 16.7 ms):
 
@@ -120,7 +136,10 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # type check + production build into dist/
 npm run dev:server # API on http://localhost:8787, data in ./.pgdata (no database install needed)
+VITE_SERVER_URL=http://localhost:8787 npm run dev   # the game with online play, against that server
 ```
+
+Without `VITE_SERVER_URL` the game is offline-only, exactly as before online play existed (local profile, matches against bots). With it, you get a guest account on the server, **Find match**, and server-saved progress; practice matches against bots then give no rewards, because the server can't check a match it didn't run.
 
 The server uses real Postgres when `DATABASE_URL` is set, and an embedded PGlite database otherwise. `ALLOWED_ORIGIN` sets the one web origin allowed to call it (default `http://localhost:5173`). `TRUST_PROXY_HOPS` is how many proxies sit in front of the server (0 locally); only that many `X-Forwarded-For` entries are trusted, so a client can't fake its address to dodge rate limits.
 
@@ -154,7 +173,8 @@ Dev builds expose a few test hooks (`window.__dbg`, `window.__autopilot`) and an
 
 - [x] Server with guest accounts and server-side progress (shop, skill tree, rewards)
 - [x] Online match server: matchmaking with bot fill, server-run simulation, fog of war enforced on the server
-- [ ] Online play in the browser: Find match, client prediction and interpolation
+- [x] Online play in the browser: Find match, queue, client prediction, reconciliation and interpolation
+- [ ] Put the server online (Render + Neon) so the live site has online play
 - [ ] Sign in with Google, then email + password
 - [ ] Tutorial for the first match
 - [ ] Graphics quality setting for low-end laptops

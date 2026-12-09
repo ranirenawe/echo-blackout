@@ -45,7 +45,7 @@ export function drawHUD(){
     ctx.font = '800 24px "Big Shoulders Display", sans-serif'; ctx.fillStyle = G.sudden ? '#ffcc4d' : '#e8ecf2';
     ctx.fillText(G.sudden ? `Sudden death  0:${String(left).padStart(2,'0')}` : `Loop ${G.loop}/${LOOPS}  0:${String(left).padStart(2,'0')}`, cx, 14);
     ctx.font = 'bold 16px Barlow, sans-serif';
-    const tl = G.size > 1 ? ['Your team', 'Enemy'] : ['You', 'Bot'];
+    const tl = G.size > 1 ? ['Your team', 'Enemy'] : ['You', isOnline() ? G.slots[1].name : 'Bot'];
     ctx.fillStyle = COLORS[0]; ctx.textAlign = 'right'; ctx.fillText(`${tl[0]} ${G.score[0]}`, cx - 12, 40);
     ctx.fillStyle = '#666'; ctx.textAlign = 'center'; ctx.fillText('–', cx, 40);
     ctx.fillStyle = COLORS[1]; ctx.textAlign = 'left'; ctx.fillText(`${G.score[1]} ${tl[1]}`, cx + 12, 40);
