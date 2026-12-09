@@ -81,6 +81,16 @@ describe('display names', () => {
     }
   });
 
+  it('refuses rude names, also spelled with digits', async () => {
+    const g = await guest();
+    for (const name of ['shit_lord', 'Fuck99', 'B1tch', 'n4zi_x', 'ASSHOLE']){
+      const res = await rename(g.token, name);
+      expect(res.statusCode, name).toBe(400);
+      expect(res.json()).toEqual({ error: 'bad_name' });
+    }
+    expect((await rename(g.token, 'Classic_7')).statusCode).toBe(200);   // "ass" inside a normal word is fine
+  });
+
   it('refuses a name someone else has, in any letter case', async () => {
     const a = await guest(), b = await guest();
     expect((await rename(a.token, 'Shadow')).statusCode).toBe(200);

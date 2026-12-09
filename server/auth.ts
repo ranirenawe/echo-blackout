@@ -6,7 +6,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db';
-import { NAME_RE, guestName, isUniqueViolation } from './names';
+import { NAME_RE, guestName, isCleanName, isUniqueViolation } from './names';
 import { createProfile, loadProfile } from './profiles';
 
 export interface SessionUser { id: string; name: string }
@@ -63,7 +63,7 @@ export function authRoutes(app: FastifyInstance, db: Db){
 
   app.patch('/me/name', { preHandler: requireUser }, async (req, reply) => {
     const name = (req.body as { name?: unknown } | null)?.name;
-    if (typeof name !== 'string' || !NAME_RE.test(name)) return reply.code(400).send({ error: 'bad_name' });
+    if (typeof name !== 'string' || !NAME_RE.test(name) || !isCleanName(name)) return reply.code(400).send({ error: 'bad_name' });
     try {
       await db.query('update users set display_name = $2 where id = $1', [req.user.id, name]);
     } catch (e) {

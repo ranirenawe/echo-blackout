@@ -2,7 +2,8 @@
  * Settings panel, shared by the main menu and the in-game Esc menu.
  */
 import { audioInit, setVolume } from '../audio/sound';
-import { PROFILE, saveProfile } from '../core/profile';
+import { PROFILE } from '../core/profile';
+import { syncSettings } from '../core/progressStore';
 
 type Slider = 'vol' | 'sfxVol' | 'ambVol' | 'sens';
 type Toggle = 'shake' | 'muted';
@@ -28,11 +29,11 @@ export function initSettings(){
     const el = e.target as HTMLInputElement, k = el.dataset?.set as Slider | undefined; if (!k) return;
     PROFILE[k] = +el.value; if (k === 'vol') PROFILE.muted = false;
     document.querySelectorAll(`[data-out="${k}"]`).forEach(o => o.textContent = SET_FMT[k](PROFILE[k]));
-    audioInit(); setVolume(); saveProfile();
+    audioInit(); setVolume(); syncSettings();
   });
   document.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLElement>('[data-settoggle]'); if (!b) return;
-    const k = b.dataset.settoggle as Toggle; PROFILE[k] = !PROFILE[k]; audioInit(); setVolume(); saveProfile();
+    const k = b.dataset.settoggle as Toggle; PROFILE[k] = !PROFILE[k]; audioInit(); setVolume(); syncSettings();
     document.querySelectorAll(`[data-settoggle="${k}"]`).forEach(o => o.textContent = k === 'muted' ? (PROFILE.muted ? 'MUTED' : 'ON') : (PROFILE[k] ? 'ON' : 'OFF'));
   });
 }

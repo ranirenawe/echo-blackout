@@ -3,7 +3,8 @@
  */
 import { setVolume, sfx } from '../audio/sound';
 import { $ } from '../core/dom';
-import { PROFILE, saveProfile } from '../core/profile';
+import { PROFILE } from '../core/profile';
+import { syncSettings } from '../core/progressStore';
 import { G, skipReplay, surrender } from '../game/controller';
 import { chooseUpgrade } from '../game/controller';
 import { captureMouse } from './pointer';
@@ -43,13 +44,14 @@ export function playerInput(): Input {
 /** Wires up this module's DOM listeners. Called once from main.ts. */
 export function initKeyboard(){
   addEventListener('keydown', e => {
+    if ((e.target as HTMLElement)?.closest?.('input, textarea')) return;   // typing a name, not playing
     const k = e.key.toLowerCase(); keys[k] = true;
     if (e.repeat) return;
     if (k === 'escape' && G && (G.state === 'play' || G.state === 'paused' || isOnline())){ togglePause(); return; }
     if (import.meta.env.DEV && k === 'l') lightsDebug = !lightsDebug;   // dev-only: see the whole map
     if (k === 'q' && G && G.state === 'play') skillPress = true;
     if (k === 'f' && G && G.state === 'play' && G.mode !== 'arena'){ lightOn = !lightOn; sfx('click'); }
-    if (k === 'm'){ PROFILE.muted = !PROFILE.muted; setVolume(); saveProfile(); }
+    if (k === 'm'){ PROFILE.muted = !PROFILE.muted; setVolume(); syncSettings(); }
     if (k === ' ' && G && G.state === 'replay'){ e.preventDefault(); skipReplay(); }
     if (G && G.state === 'pick' && '123'.includes(k)) chooseUpgrade(+k - 1);
   });

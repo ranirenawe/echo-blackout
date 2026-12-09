@@ -20,7 +20,11 @@ function loadProfile(): Profile {
   } catch (e) {}
   return newProfile();
 }
-export function saveProfile(){ try { localStorage.setItem('eb_profile', JSON.stringify(PROFILE)); } catch (e) {} }
+/** 'local': saved in this browser (offline game). 'server': the game server keeps it (online). */
+let source: 'local' | 'server' = 'local';
+export function setProfileSource(s: 'local' | 'server'){ source = s; }
+export const profileIsLocal = () => source === 'local';
+export function saveProfile(){ if (source !== 'local') return; try { localStorage.setItem('eb_profile', JSON.stringify(PROFILE)); } catch (e) {} }
 export let PROFILE = loadProfile();
 
 export { applyRewards } from '../../shared/progress';

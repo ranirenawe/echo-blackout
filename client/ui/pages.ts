@@ -9,11 +9,14 @@ import { PROFILE } from '../core/profile';
 import { buildStats } from '../../shared/stats';
 import { SKILL_ICON, price } from './common';
 import { inviteOpen } from './hub';
+import { session } from '../net/session';
 import type { Gun, RankedQueue } from '../../shared/types';
 
 export function pagePlay(){
   const P = PROFILE, Q = QUEUES[P.queue];
-  const opp = Q.map === 'arena' ? 'You and 3 bots, everyone for themselves' : Q.size > 1 ? `${Q.size} vs ${Q.size}, bot teammates for now` : 'You against one bot';
+  const net = session.status, live = net === 'online';
+  const opp = net !== 'offline' ? (Q.map === 'arena' ? '4 players, everyone for themselves' : `${Q.size} vs ${Q.size}`) + '. Real players first, bots fill empty slots after 15 s'
+    : Q.map === 'arena' ? 'You and 3 bots, everyone for themselves' : Q.size > 1 ? `${Q.size} vs ${Q.size}, bot teammates for now` : 'You against one bot';
   return `
   <div class="home">
     <section>
@@ -24,12 +27,17 @@ export function pagePlay(){
           <b>${q.name}</b><span class="md">${q.desc}</span>
           ${t ? `<span class="rk" style="color:${TIER_COLOR[t.i]}">${t.name}, ${P.rp[id as RankedQueue]} RP</span><span class="rkbar"><i style="width:${t.i === 5 ? 100 : t.into}%;background:${TIER_COLOR[t.i]}"></i></span>` : ''}
         </button>`; }).join('')}</div>
-      ${P.cat === 'ranked' ? '<p class="ranknote">Ranked is Blackout only. A win is +25 RP, a loss −18 RP, and every 100 RP moves you up a tier. Duo and Squad open up for real friends once online play exists.</p>' : ''}
+      ${P.cat === 'ranked' ? `<p class="ranknote">Ranked is Blackout only. A win is +25 RP, a loss −18 RP, and every 100 RP moves you up a tier. ${net === 'offline' ? 'Duo and Squad open up for real friends once online play exists.' : 'Rank points only change when a real person is on the other team.'}</p>` : ''}
       <div class="playrow">
-        <button class="bigbtn" data-act="play">Play ${Q.name}</button>
+        ${net === 'offline' ? `<button class="bigbtn" data-act="play">Play ${Q.name}</button>`
+          : `<button class="bigbtn" data-act="find" ${live ? '' : 'disabled'}>${live ? `Find match: ${Q.name}` : net === 'connecting' ? 'Connecting…' : 'Online unavailable'}</button>
+             <button class="ghost" data-act="play">Practice vs bots</button>`}
         <button class="ghost" data-act="invite">Invite a friend</button>
       </div>
-      ${inviteOpen ? `<p class="note" style="margin-top:14px">Playing with a friend needs the online game server, the next big step of the real build. In this prototype everything runs in your browser, so for now you play against bots. This button will open a room you can share a link to.</p>` : ''}
+      ${net !== 'offline' ? `<p class="ranknote">${net === 'unavailable' ? 'The game server can\'t be reached right now. Practice works offline. ' : ''}Practice matches give no rewards; online matches do.</p>` : ''}
+      ${inviteOpen ? `<p class="note" style="margin-top:14px">${net === 'offline'
+        ? 'Playing with a friend needs the online game server. In this build everything runs in your browser, so for now you play against bots.'
+        : 'Send a friend the game link. If you both press Find match on the same mode at the same time, you\'ll be matched together.'}</p>` : ''}
     </section>
     <aside class="side">
       <div class="sumcard">

@@ -4,11 +4,14 @@
 import { ambientStop, audioInit, sfxNow } from '../audio/sound';
 import { skinLook } from '../../shared/config/cosmetics';
 import { drawTrail, emitTrail, stepTrail } from '../render/cosmetics';
-import { PROGRESS_ACTS, applyAction, type ProgressAct } from '../../shared/progress';
+import { PROGRESS_ACTS, type ProgressAct } from '../../shared/progress';
+import { applyProgress, syncSettings } from '../core/progressStore';
+import { rename, session } from '../net/session';
+import { findMatch } from './queue';
 import { QUEUES } from '../../shared/config/queues';
 import { RESET_GEMS } from '../../shared/config/skillTree';
 import { $ } from '../core/dom';
-import { PROFILE, saveProfile } from '../core/profile';
+import { PROFILE } from '../core/profile';
 import { xpNeed } from '../../shared/stats';
 import { clearMatch, startOfflineMatch } from '../game/controller';
 import { releaseMouse } from '../input/pointer';
@@ -20,6 +23,9 @@ import { pageTree } from './treePage';
 import type { Profile, TrailParticle } from '../../shared/types';
 
 export let hubTab = 'play', inviteOpen = false;
+let accountMsg = '';
+const NAME_ERRORS: Record<string, string> = { bad_name: 'Use 3–16 letters, numbers or _ (and keep it friendly).', name_taken: 'Someone already has that name.', offline: 'Not connected to the game server.' };
+const esc = (t: string) => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export function renderHub(){
   const P = PROFILE, need = xpNeed(P.level);
   const tabs = [['play', 'Play'], ['loadout', 'Loadout'], ['shop', 'Shop'], ['tree', 'Skill tree'], ['settings', 'Settings']];
@@ -31,9 +37,16 @@ export function renderHub(){
       <div class="lvl"><b>${P.level}</b><div><div class="xpbar"><i style="width:${Math.min(100, P.xp / need * 100)}%"></i></div><span class="mut" style="font-size:12px">${P.xp} / ${need} XP</span></div></div>
       <span class="coin">${P.coins.toLocaleString()}</span>
       <span class="gemc">${P.gems}</span>
+      ${session.user ? `<button class="acct" data-act="tab" data-id="settings" title="Account">${esc(session.user.name)}<span>Guest</span></button>` : ''}
     </div>
   </header>
-  <main class="page">${hubTab === 'shop' ? pageShop() : hubTab === 'tree' ? pageTree() : hubTab === 'loadout' ? pageLoadout() : hubTab === 'settings' ? `<div class="setpanel"><h2 class="sec-title">Settings</h2>${settingsHTML()}</div>` : pagePlay()}</main>`;
+  <main class="page">${hubTab === 'shop' ? pageShop() : hubTab === 'tree' ? pageTree() : hubTab === 'loadout' ? pageLoadout() : hubTab === 'settings' ? `<div class="setpanel">${accountHTML()}<h2 class="sec-title">Settings</h2>${settingsHTML()}</div>` : pagePlay()}</main>`;
+}
+function accountHTML(){
+  if (!session.user) return '';
+  return `<h2 class="sec-title">Account</h2>
+    <div class="setrow acctrow"><span>Name</span><input id="acctName" maxlength="16" value="${esc(session.user.name)}" autocomplete="off" spellcheck="false"><button class="ghost" data-act="rename">Save</button></div>
+    <div class="mut sethint">${accountMsg ? esc(accountMsg) : 'You are playing as a guest: your progress is saved to this browser\'s account on the game server.'}</div>`;
 }
 export function showHub(){ ambientStop(); releaseMouse(); clearMatch(); $('end').classList.add('hidden'); renderHub(); $('hub').classList.remove('hidden'); }
 const PV_TRAILS = new WeakMap<HTMLCanvasElement, TrailParticle[]>();
@@ -78,15 +91,21 @@ export function initHub(){
     if (act === 'tab'){ hubTab = id; inviteOpen = false; }
     else if (act === 'invite') inviteOpen = !inviteOpen;
     else if (act === 'goshop') hubTab = 'shop';
-    else if (act === 'mode') P.queue = id;
-    else if (act === 'cat'){ P.cat = id as Profile['cat']; if (QUEUES[P.queue].cat !== id) P.queue = id === 'ranked' ? 'solo' : 'blackout'; }
-    else if ((PROGRESS_ACTS as readonly string[]).includes(act) && act !== 'reset'){ if (!applyAction(P, {act: act as ProgressAct, id}).ok && act === 'node') return; }
-    else if (act === 'reset'){
-      if (!b.dataset.confirm){ b.dataset.confirm = '1'; b.innerHTML = `Click again to spend ${RESET_GEMS} gems`; return; }
-      applyAction(P, {act: 'reset', id: ''});
+    else if (act === 'mode'){ P.queue = id; syncSettings(); }
+    else if (act === 'cat'){ P.cat = id as Profile['cat']; if (QUEUES[P.queue].cat !== id) P.queue = id === 'ranked' ? 'solo' : 'blackout'; syncSettings(); }
+    else if ((PROGRESS_ACTS as readonly string[]).includes(act)){
+      if (act === 'reset' && !b.dataset.confirm){ b.dataset.confirm = '1'; b.innerHTML = `Click again to spend ${RESET_GEMS} gems`; return; }
+      // shows the change at once; online, the server's answer then replaces it (or undoes it)
+      void applyProgress({act: act as ProgressAct, id: act === 'reset' ? '' : id}).then(renderHub);
     }
+    else if (act === 'rename'){
+      const name = ($('acctName') as HTMLInputElement).value.trim();
+      void rename(name).then(err => { accountMsg = err ? NAME_ERRORS[err] ?? 'Could not change the name.' : 'Saved.'; renderHub(); });
+      return;
+    }
+    else if (act === 'find'){ findMatch(P.queue); return; }
     else if (act === 'play'){ $('hub').classList.add('hidden'); startOfflineMatch(); return; }
-    saveProfile(); renderHub();
+    renderHub();
   });
   $('hub').addEventListener('pointermove', e => { const h = $('hub'); h.style.setProperty('--mx', e.clientX + 'px'); h.style.setProperty('--my', e.clientY + 'px'); });
   setInterval(() => { if (!$('hub').classList.contains('hidden')) drawPreviews(); }, 50);

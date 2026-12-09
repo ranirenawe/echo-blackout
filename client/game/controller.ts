@@ -14,7 +14,7 @@ import { choosePick, echoCount, MAX_ECHOES, resolvePickPhase } from '../../share
 import { xpNeed } from '../../shared/stats';
 import type { Game, Input, RankedQueue } from '../../shared/types';
 import { $ } from '../core/dom';
-import { applyRewards, PROFILE, saveProfile } from '../core/profile';
+import { applyRewards, PROFILE, profileIsLocal, saveProfile } from '../core/profile';
 import { playerInput, setLightOn } from '../input/keyboard';
 import { releaseMouse } from '../input/pointer';
 import { resize } from '../render/canvas';
@@ -103,11 +103,19 @@ function showPick(){
 export interface EndInfo {
   r: Rewards; mode: string; queue: string; size: number; score: number[]; ranked: boolean; forfeit: boolean;
   ups: number; gems: number; rpBefore: number; names: string[]; online: boolean;
+  /** Offline practice on an online account: no rewards. */
+  practice?: boolean;
 }
 function showEnd(){
   releaseMouse();
   const r = computeRewards(G, 0, { boost: PROFILE.boost });
   const rpBefore = G.ranked ? PROFILE.rp[G.queue as RankedQueue] : 0;
+  if (!profileIsLocal()){
+    // online accounts: practice against bots gives no rewards (the server can't check a match it didn't run)
+    showEndScreen({ r: { ...r, xp: 0, coins: 0, gems: 0, rpDelta: 0, boostUsed: false }, mode: G.mode, queue: G.queue, size: G.size, score: G.score, ranked: false,
+      forfeit: !!G.forfeit, ups: 0, gems: 0, rpBefore, names: G.slots.map(s => s.name), online: false, practice: true });
+    return;
+  }
   const { levelsGained: ups, gemsGained: gems } = applyRewards(PROFILE, r, G.queue);
   saveProfile();
   showEndScreen({ r, mode: G.mode, queue: G.queue, size: G.size, score: G.score, ranked: G.ranked, forfeit: !!G.forfeit, ups, gems, rpBefore, names: G.slots.map(s => s.name), online: false });
@@ -127,6 +135,7 @@ export function showEndScreen(e: EndInfo){
   }
   $('endTitle').innerHTML = endTitle(r, e.mode, e.forfeit);
   $('endScore').textContent = scoreText;
+  if (e.practice){ $('endRewards').innerHTML = '<div class="mut">Practice match: no rewards. Rewards come from online matches (Find match).</div>'; $('end').classList.remove('hidden'); ambientStop(); sfxNow(!e.forfeit && r.result === 'win' ? 'win' : 'lose'); return; }
   $('endRewards').innerHTML = `<div>+${r.xp} XP${r.boostUsed ? ' (2× boost)' : ''} &nbsp; <span class="gold">+${r.coins} coins</span>${e.gems ? ` &nbsp; <span class="gem">+${e.gems} gem</span>` : ''}</div>` +
     rankLine + (e.ups ? `<div class="gold">LEVEL UP! You're level ${PROFILE.level} · +${e.ups} upgrade pick${e.ups > 1 ? 's' : ''} in the skill tree</div>` : `<div class="mut">${PROFILE.xp}/${xpNeed(PROFILE.level)} XP to level ${PROFILE.level + 1}</div>`);
   $('end').classList.remove('hidden');

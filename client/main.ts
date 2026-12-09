@@ -15,6 +15,8 @@ import { initCanvas } from './render/canvas';
 import { initSettings } from './ui/settings';
 import { initPreviews } from './ui/previews';
 import { initHub } from './ui/hub';
+import { initQueue } from './ui/queue';
+import { startSession } from './net/session';
 // fonts are bundled with the game (no requests to third-party font servers)
 import '@fontsource/barlow/latin-400';
 import '@fontsource/barlow/latin-500';
@@ -45,4 +47,6 @@ if (import.meta.env.DEV) import('./debug').then(m => m.initDebug());
 requestAnimationFrame(frame);
 $('againBtn').onclick = playAgain;
 $('menuBtn').onclick = showHub;
+initQueue(showHub);
 renderHub();
+void startSession(renderHub);

@@ -12,6 +12,13 @@
 <canvas id="c"></canvas>
 
 <div id="netBanner" class="netbanner hidden" role="status">Connection lost. Reconnecting…</div>
+<div id="queue" class="overlay hidden"><div class="card" style="text-align:center;min-width:320px">
+  <h2 id="queueTitle">Finding a match</h2>
+  <div id="queueTime" class="big">0:00</div>
+  <div id="queueHint" class="mut" style="margin-top:8px"></div>
+  <div id="queueErr" style="margin-top:8px;color:#ff8a80"></div>
+  <div class="row" style="margin-top:18px;justify-content:center"><button id="queueCancel" class="ghost">Cancel</button></div>
+</div></div>
 <div id="hub" class="overlay"><div class="hub" id="hubInner"></div></div>
 
 <div id="pick" class="overlay hidden"><div class="pickwrap">
