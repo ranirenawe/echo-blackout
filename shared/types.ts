@@ -135,8 +135,8 @@ export interface Game {
   /** Stats from progression; roundStats also include this match's upgrade picks. */
   stats: Stats[]; roundStats: Stats[]; skills: string[]; owned: string[][];
   botLoad: { nodes: string[]; gun: string; skill: string }; slotTrails: string[]; arenaOrder: number[];
-  /** Number of human players: they take slots 0 .. humans-1. */
-  humans: number;
+  /** Slots played by humans (offline: [0]). Every other slot is a bot. */
+  humanSlots: number[];
   player: Entity; bots: Entity[]; bot: Entity; echoes: Entity[]; decoys: Decoy[]; echoRecs: EchoRecord[];
   roundSpawns: Spawn[];
   bullets: Bullet[]; barriers: Barrier[]; zones: Zone[]; drops: WorldDrop[]; dropPlan: PlannedDrop[]; dropNext: number;

@@ -33,7 +33,7 @@ export const clearMatch = () => { G = null as unknown as Game; };
 /** Starts a match against bots in this browser. */
 export function startOfflineMatch(queue: string = PROFILE.queue || 'blackout'){
   G = createMatch({ queue, seed: Math.floor(Math.random() * 2 ** 31), humans: [{
-    name: 'YOU', loadout: { nodes: PROFILE.nodes, gun: PROFILE.gun, skill: PROFILE.skill }, trail: PROFILE.trail, look: null }] });
+    name: 'YOU', loadout: { nodes: PROFILE.nodes, gun: PROFILE.gun, skill: PROFILE.skill }, trail: PROFILE.trail, look: null, slot: 0 }] });
   setViewMap(G.world); prepareMapVisuals(G.mode); resize();
   handleEvents();
   audioInit(); ambientStart(G.mode); setTimeout(() => { sfxNow('start'); }, 50);

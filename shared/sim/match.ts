@@ -7,7 +7,7 @@ import { ARENA, LOOPS, R, REPLAY_TICKS, TPS } from '../config/constants';
 import { TRAILS } from '../config/cosmetics';
 import { ALLY_LOOKS, ALLY_NAMES, ARENA_NAMES, BOT_LOOKS, ENEMY_NAMES, QUEUES } from '../config/queues';
 import { emit, nextId } from '../events';
-import { createRng, pick } from '../rng';
+import { createRng, pick, shuffle } from '../rng';
 import { botLoadout, buildStats } from '../stats';
 import type { Entity, Game, Input, Look, Slot, Spawn, Stats } from '../types';
 import { createWorld, setBarriers } from '../world/world';
@@ -21,11 +21,13 @@ export interface PlayerSetup {
   loadout: { nodes: string[]; gun: string; skill: string };
   trail: string;
   look: Look | null;
+  /** Which slot this human plays (see the slot order below). */
+  slot: number;
 }
 
 /**
- * Creates a match for a queue. Humans take the first slots (slot 0 is the first human);
- * every other slot is a bot whose gear matches the first human's.
+ * Creates a match for a queue. Each human plays the slot they were given; every other
+ * slot is a bot whose gear is built around a random human's loadout.
  */
 export function createMatch(opts: { queue: string; seed: number; humans: PlayerSetup[] }): Game {
   const { queue, humans } = opts, Q = QUEUES[queue], mode = Q.map, N = Q.size;
@@ -38,15 +40,16 @@ export function createMatch(opts: { queue: string; seed: number; humans: PlayerS
     for (let i = 1; i < N; i++) slots.push({team: 0, name: ALLY_NAMES[i - 1], look: ALLY_LOOKS[i - 1], m: i});
     for (let i = 0; i < N; i++) slots.push({team: 1, name: N === 1 ? 'BOT' : ENEMY_NAMES[i], look: BOT_LOOKS[i % BOT_LOOKS.length], m: i});
   }
-  humans.forEach((h, i) => { slots[i].name = h.name; if (i) slots[i].look = h.look; });
-  const loadouts = slots.map((_, i) => humans[i]?.loadout ?? botLoadout(rng, humans[0].loadout));
+  const bySlot = new Map(humans.map(h => [h.slot, h]));
+  for (const h of humans){ slots[h.slot].name = h.name; if (h.look) slots[h.slot].look = h.look; }
+  const loadouts = slots.map((_, i) => bySlot.get(i)?.loadout ?? botLoadout(rng, pick(rng, humans).loadout));
   const nTeams = mode === 'arena' ? 4 : 2;
-  const g = { world, rng, events: [], nextId: 0, mode, queue, ranked: Q.cat === 'ranked', size: N, slots, humans: humans.length,
+  const g = { world, rng, events: [], nextId: 0, mode, queue, ranked: Q.cat === 'ranked', size: N, slots, humanSlots: humans.map(h => h.slot).sort((a, b) => a - b),
         loop: 1, tick: 0, score: Array(nTeams).fill(0), echoRecs: [], state: 'play', rewindT: 0, sudden: false,
         stats: loadouts.map(l => buildStats(l.nodes, l.gun)), skills: loadouts.map(l => l.skill), botLoad: loadouts[1],
         owned: slots.map(() => []), lastPicks: null, barriers: [], offers: {}, picked: {},
-        names: slots.map(sl => sl.name), arenaOrder: [0, 1, 2, 3].sort(() => rng() - 0.5),
-        slotTrails: slots.map((_, i) => humans[i] ? humans[i].trail : rng() < 0.5 ? pick(rng, TRAILS.slice(1)).id : 'none') } as unknown as Game;   // startLoop() fills in the per-round fields
+        names: slots.map(sl => sl.name), arenaOrder: shuffle(rng, [0, 1, 2, 3]),
+        slotTrails: slots.map((_, i) => bySlot.has(i) ? bySlot.get(i)!.trail : rng() < 0.5 ? pick(rng, TRAILS.slice(1)).id : 'none') } as unknown as Game;   // startLoop() fills in the per-round fields
   startLoop(g);
   return g;
 }

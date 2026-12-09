@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { afterRound, createMatch, type PlayerSetup } from '../shared/sim/match';
 import { tick } from '../shared/sim/tick';
-import { choosePick, resolvePickPhase } from '../shared/sim/upgrades';
+import { choosePick, enterPickPhase, resolvePickPhase } from '../shared/sim/upgrades';
 import type { Game } from '../shared/types';
 
-const setup: PlayerSetup = { name: 'YOU', loadout: { nodes: ['core', 'g1'], gun: 'rifle', skill: 'dash' }, trail: 'none', look: null };
+const setup: PlayerSetup = { name: 'YOU', loadout: { nodes: ['core', 'g1'], gun: 'rifle', skill: 'dash' }, trail: 'none', look: null, slot: 0 };
 
 /** Advances one tick the way an all-bot match would: auto-pick upgrades and skip kill-cams. */
 function step(g: Game){
@@ -39,5 +39,35 @@ describe('headless matches', () => {
     const a = solo('blackout', 1), b = solo('arena', 2);
     expect([A.score, A.player.x, A.player.y]).toEqual([a.score, a.player.x, a.player.y]);
     expect([B.score, B.player.x, B.player.y]).toEqual([b.score, b.player.x, b.player.y]);
+  });
+});
+
+describe('humans in chosen slots', () => {
+  const look = { suit: '#111111', accent: '#222222', hair: '#333333', skin: '#444444', hat: 'none' } as const;
+  const human = (name: string, slot: number): PlayerSetup => ({ ...setup, name, slot, look: { ...look } });
+
+  it('puts the second human of a 1v1 on the enemy team', () => {
+    const g = createMatch({ queue: 'blackout', seed: 3, humans: [human('ANNA', 0), human('BOB', 1)] });
+    expect(g.humanSlots).toEqual([0, 1]);
+    expect(g.slots[1]).toMatchObject({ team: 1, name: 'BOB' });
+    expect(g.names).toEqual(['ANNA', 'BOB']);
+  });
+
+  it('can place humans on both teams of a 2v2, with bots in the other slots', () => {
+    const g = createMatch({ queue: 'duo', seed: 3, humans: [human('ANNA', 0), human('BOB', 2)] });
+    expect(g.humanSlots).toEqual([0, 2]);
+    expect(g.slots.map(s => s.team)).toEqual([0, 0, 1, 1]);
+    expect(g.names[0]).toBe('ANNA'); expect(g.names[2]).toBe('BOB');
+    expect(g.names[1]).not.toBe('BOB'); expect(g.names[3]).not.toBe('ANNA');
+    enterPickPhase(g);
+    expect(Object.keys(g.offers).map(Number)).toEqual([0, 2]);
+  });
+
+  it('keeps recording a human slot that is not slot 0 after it dies', () => {
+    const g = createMatch({ queue: 'duo', seed: 4, humans: [human('ANNA', 0), human('BOB', 2)] });
+    const bob = g.bots[1]; expect(bob.slot).toBe(2); bob.alive = false;
+    const before = bob.rec.length;
+    tick(g, new Map());
+    expect(bob.rec.length).toBe(before + 1);
   });
 });

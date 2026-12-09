@@ -14,7 +14,7 @@ describe('headless soak test', () => {
   for (let seed = 1; seed <= 10; seed++){
     const queue = queues[(seed - 1) % queues.length];
     it(`${queue} match, seed ${seed}, keeps the game state valid`, () => {
-      const g = createMatch({ queue, seed, humans: [{ name: 'YOU', loadout: { nodes: [], gun: 'pistol', skill: ['dash','phase','rewind','decoy','blackout','barrier'][seed % 6] }, trail: 'none', look: null }] });
+      const g = createMatch({ queue, seed, humans: [{ name: 'YOU', loadout: { nodes: [], gun: 'pistol', skill: ['dash','phase','rewind','decoy','blackout','barrier'][seed % 6] }, trail: 'none', look: null, slot: 0 }] });
       const issues = new Set<string>();
       for (let i = 0; i < 80_000 && g.state !== 'over'; i++){
         if (g.state === 'pick'){ choosePick(g, 0, i % 3); resolvePickPhase(g); }

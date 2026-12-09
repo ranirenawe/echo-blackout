@@ -34,7 +34,7 @@ export function tick(g: Game, inputs: Map<number, Input>){
   }
   if (g.state !== 'play') return;
   const rec = g.mode !== 'arena';
-  const moves: [Entity, Input][] = [g.player, ...g.bots].filter(e => e.alive || e.slot < g.humans).map(e => {
+  const moves: [Entity, Input][] = [g.player, ...g.bots].filter(e => e.alive || g.humanSlots.includes(e.slot)).map(e => {
     const inp = inputs.get(e.slot);
     if (inp) return [e, inp];
     if (!e.ai) e.ai = newAI();

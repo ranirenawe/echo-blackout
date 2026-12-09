@@ -3,12 +3,12 @@
  */
 import { LOOP_TICKS, TPS } from '../config/constants';
 import { DROPS, FX_TICKS } from '../config/items';
-import { pick } from '../rng';
+import { pick, shuffle } from '../rng';
 import { emit } from '../events';
 import type { DropDef, Entity, Game } from '../types';
 
 export function planDrops(g: Game){
-  const types = [...DROPS].sort(() => g.rng() - 0.5).slice(0, 2 + (g.rng() < 0.5 ? 1 : 0));
+  const types = shuffle(g.rng, DROPS).slice(0, 2 + (g.rng() < 0.5 ? 1 : 0));
   let t = (5 + g.rng()*4) * TPS;
   return types.map(d => { const p = {t: Math.round(t), d, done: false}; t += (6 + g.rng()*3) * TPS; return p; })
               .filter(p => p.t < LOOP_TICKS - 60);
