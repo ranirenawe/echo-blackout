@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "server": "tsx server/main.ts",
-    "dev:server": "tsx watch server/main.ts"
+    "dev:server": "tsx watch server/main.ts",
+    "loadtest": "tsx scripts/loadtest.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

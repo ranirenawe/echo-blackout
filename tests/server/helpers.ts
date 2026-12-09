@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { buildApp } from '../../server/app';
+import type { Clock } from '../../server/game/clock';
 import { openDb, type Db } from '../../server/db';
 import { migrate } from '../../server/migrate';
 
@@ -28,8 +29,8 @@ export async function freshDb(): Promise<Db> {
 }
 
 /** A fresh database and an app on top of it. */
-export async function testApp(): Promise<{ app: FastifyInstance; db: Db }> {
+export async function testApp(opts: { clock?: Clock } = {}): Promise<{ app: FastifyInstance; db: Db }> {
   const db = await freshDb();
-  const app = await buildApp({ db, allowedOrigin: ORIGIN });
+  const app = await buildApp({ db, allowedOrigin: ORIGIN, clock: opts.clock });
   return { app, db };
 }

@@ -50,6 +50,7 @@ shared/                the game itself: runs in the browser today, and on a serv
 ├── events.ts          what happened each tick (shot, hit, kill, skill, drop...)
 ├── rng.ts             seeded random numbers: same seed, same match
 ├── progress.ts        shop, loadout and skill-tree rules + level-ups (used by client and server)
+├── net/protocol.ts    every online message, and strict validation of what clients send
 ├── stats.ts           loadout (skill tree + gun) → in-match stats
 ├── config/            guns, skills, skill tree, maps, modes, cosmetics
 ├── world/             a map's walls + pure geometry: ray casts, line of sight, collision
@@ -79,10 +80,38 @@ server/                Node.js API (Fastify) + Postgres, for online play
 ├── auth.ts            guest accounts, sessions (only token hashes are stored), display names
 ├── profiles.ts        profile row ⇄ shared Profile
 ├── progressRoutes.ts  shop / loadout / skill tree / settings, validated by shared/progress.ts
-└── rewards.ts         match rewards added on the server, never sent by the client
+├── rewards.ts         match rewards added on the server, never sent by the client
+├── ws.ts              the /play WebSocket: sign-in, queueing, routing to rooms, flood limits
+└── game/
+    ├── matchmaker.ts  one queue per mode; full → start, or bots fill after 15 s; ranked by tier
+    ├── room.ts        one match: 60 Hz shared simulation, 20 snapshots/s, picks, rejoin, results
+    ├── snapshot.ts    fog of war: each player gets only what their team can see
+    └── clock.ts       real or manual time (tests run whole matches in seconds)
 ```
 
 `shared/` never touches the browser: no DOM, no canvas, no audio, no global state and no unseeded randomness (a test checks this). The simulation only sees `Input` objects (from the keyboard, the bot AI, or an echo's recording) and reports what happened as events, which the browser turns into sound and particles. So the exact same code can run many matches at once on a server, where clients send inputs and receive what they can see.
+
+## Online play
+
+The server runs the same simulation as the browser and is the only authority on what happens:
+
+1. **Matchmaking.** `Find match` puts you in that mode's queue. A match starts as soon as it is full, or 15 seconds after the first player joined, with bots taking the empty slots. Humans are spread over both teams, so people play each other. Ranked queues match players within one tier at first and any tier after 7.5 seconds, and rank points only move when a real person was on the other team.
+2. **The match.** Each browser sends its controls (with a sequence number) up to 60 times a second; the server steps the simulation at 60 Hz with everyone's newest controls and sends each player a snapshot 20 times a second, acknowledging the last input it applied (for client-side prediction).
+3. **Fog of war on the server.** A snapshot only contains the enemies, echoes, decoys and bullets your team can see at that moment, and events are filtered by what your team could see where they happened. A modified client has nothing hidden to reveal. Sounds (shots, footsteps) still reach everyone, as the game's rules intend.
+4. **Leaving.** If you disconnect, a bot plays your character and you can rejoin within 60 seconds; a second tab takes over your seat. Surrendering is leaving with a loss. In ranked, not coming back counts as a loss.
+5. **Rewards** are computed on the server when the match ends and saved in one transaction; the client never sends them.
+
+The server also defends itself: the WebSocket only accepts the game's own website, the first message must sign in within 5 seconds, every message is validated (`shared/net/protocol.ts`), and a socket sending more than 90 inputs a second is closed.
+
+**Capacity** (`npm run loadtest`: N matches whose seats all get fog-filtered snapshots, cost of one 60 Hz tick of all of them together; budget 16.7 ms):
+
+| Matches | 1v1 BLACKOUT | 3v3 SQUAD |
+|---|---|---|
+| 10 | 0.3 ms | 0.6 ms |
+| 40 | 0.9 ms | 3.1 ms |
+| 80 | 1.7 ms | 6.2 ms |
+
+Measured on a 2-core development machine; a free hosting instance gets only a fraction of a CPU, so expect a few times less there. Either way that is far more than this project needs.
 
 ## Running it locally
 
@@ -124,7 +153,8 @@ Dev builds expose a few test hooks (`window.__dbg`, `window.__autopilot`) and an
 ## Roadmap
 
 - [x] Server with guest accounts and server-side progress (shop, skill tree, rewards)
-- [ ] Online multiplayer: matchmaking with bot fill, an authoritative server running the same simulation, clients sending inputs
+- [x] Online match server: matchmaking with bot fill, server-run simulation, fog of war enforced on the server
+- [ ] Online play in the browser: Find match, client prediction and interpolation
 - [ ] Sign in with Google, then email + password
 - [ ] Tutorial for the first match
 - [ ] Graphics quality setting for low-end laptops
