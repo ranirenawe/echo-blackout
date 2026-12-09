@@ -17,5 +17,5 @@ services:
         sync: false
       - key: ALLOWED_ORIGIN       # the only site allowed to call the API from a browser
         value: https://ranirenawe.github.io
-      - key: TRUST_PROXY_HOPS     # proxies in front of the server; check GET /health/proxies after the first deploy
-        value: "0"
+      - key: TRUST_PROXY_HOPS     # measured with GET /health/proxies: Render puts 3 proxies in front
+        value: "3"
