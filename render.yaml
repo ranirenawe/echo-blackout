@@ -1,0 +1,21 @@
+# Render Blueprint for the ECHO // BLACKOUT game server (free plan).
+# Create it from the Render dashboard: New → Blueprint → this repo.
+services:
+  - type: web
+    name: echo-blackout
+    runtime: node
+    plan: free
+    region: frankfurt            # closest Render region to Israel; put the Neon database in Frankfurt too
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run server
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL         # paste the Neon connection string when Render asks
+        sync: false
+      - key: ALLOWED_ORIGIN       # the only site allowed to call the API from a browser
+        value: https://ranirenawe.github.io
+      - key: TRUST_PROXY_HOPS     # proxies in front of the server; check GET /health/proxies after the first deploy
+        value: "0"

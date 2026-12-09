@@ -30,3 +30,16 @@ export function needFallbackEnd(o: { now: number; endShown: boolean; overSince: 
   const waited = (t: number | null) => t !== null && o.now - t > END_WAIT_MS;
   return waited(o.overSince) || waited(o.rejoinedWithoutMatchSince);
 }
+
+/** The Find match button's text for the server's state. */
+export function findButtonLabel(status: string, queueName: string): string {
+  return status === 'online' ? `Find match: ${queueName}` : status === 'connecting' ? 'Connecting…'
+    : status === 'waking' ? 'Waking up the server…' : 'Online unavailable';
+}
+
+/** The line under the buttons about the server's state (empty when all is well). */
+export function serverNote(status: string): string {
+  if (status === 'waking') return 'The free game server sleeps when nobody is playing. It takes about a minute to wake up; Practice works meanwhile. ';
+  if (status === 'unavailable') return 'The game server can\'t be reached right now. Practice works offline. ';
+  return '';
+}

@@ -26,8 +26,14 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['authorization', 'content-type'], maxAge: 600 });
 
   app.get('/health', async () => {
-    await opts.db.query('select 1');   // the keep-alive ping also wakes the database
+    await opts.db.query('select 1');   // the browser's wake-up check also wakes the database
     return { ok: true };
+  });
+  // How many proxies stand in front of us: the X-Forwarded-For entries a normal request arrives with.
+  app.get('/health/proxies', async req => {
+    const h = req.headers['x-forwarded-for'];
+    const list = (Array.isArray(h) ? h.join(',') : h ?? '').split(',').map(x => x.trim()).filter(Boolean);
+    return { forwarded: list.length };
   });
   // Errors: client mistakes become a plain 400, server faults never leak details.
   app.setErrorHandler((err: { statusCode?: number }, req, reply) => {

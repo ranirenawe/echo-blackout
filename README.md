@@ -155,6 +155,18 @@ The server uses real Postgres when `DATABASE_URL` is set, and an embedded PGlite
 
 Every purchase runs in one transaction with the profile row locked, and the database refuses negative coins, so two tabs buying at the same moment can't spend the same coins twice.
 
+## Deployment
+
+Everything runs on free plans:
+
+- **Client:** GitHub Pages, built by `.github/workflows/deploy.yml`. The repo variable `VITE_SERVER_URL` points it at the server; without it the site is offline-only.
+- **Server:** a Render web service described by [`render.yaml`](render.yaml) (Frankfurt, Node 22, health check `/health`).
+- **Database:** Neon Postgres (Frankfurt). Its connection string is set as `DATABASE_URL` in Render, never in the repo.
+
+The free server sleeps after 15 minutes without players and needs about a minute to wake. Instead of faking traffic to keep it awake, the menu checks `/health` and shows *Waking up the server…* until it answers; practice against bots works meanwhile.
+
+`TRUST_PROXY_HOPS` is set from `GET /health/proxies`, which reports how many proxies a normal request passed through, so rate limits see each player's real IP.
+
 ## Tests
 
 ```bash

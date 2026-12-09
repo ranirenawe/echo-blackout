@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc && npx vite build --base=/echo-blackout/
+        env:
+          # The game server's address (repo Settings → Secrets and variables → Actions → Variables).
+          # Unset: the site is offline-only.
+          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

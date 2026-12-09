@@ -12,6 +12,13 @@ describe('health and CORS', () => {
     expect(res.json()).toEqual({ ok: true });
   });
 
+  it('counts the proxies in front of the server (to set TRUST_PROXY_HOPS)', async () => {
+    const none = await ctx.app.inject({ method: 'GET', url: '/health/proxies' });
+    expect(none.json()).toEqual({ forwarded: 0 });
+    const two = await ctx.app.inject({ method: 'GET', url: '/health/proxies', headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' } });
+    expect(two.json()).toEqual({ forwarded: 2 });
+  });
+
   it('allows the game origin', async () => {
     const res = await ctx.app.inject({ method: 'GET', url: '/health', headers: { origin: ORIGIN } });
     expect(res.headers['access-control-allow-origin']).toBe(ORIGIN);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endTitle, needFallbackEnd, pickCountdown } from '../client/game/screens';
+import { endTitle, findButtonLabel, needFallbackEnd, pickCountdown, serverNote } from '../client/game/screens';
 import type { Rewards } from '../shared/sim/rewards';
 
 const r = (o: Partial<Rewards>): Rewards => ({ result: 'win', xp: 0, coins: 0, gems: 0, rpDelta: 0, boostUsed: false, ...o });
@@ -32,5 +32,19 @@ describe('needFallbackEnd', () => {
     expect(needFallbackEnd({ ...base, overSince: 6_900 })).toBe(true);
     expect(needFallbackEnd({ ...base, rejoinedWithoutMatchSince: 6_900 })).toBe(true);   // came back and the match was gone
     expect(needFallbackEnd({ ...base, overSince: 0, endShown: true })).toBe(false);
+  });
+});
+
+describe('server status on the Play page', () => {
+  it('names the button by what the server is doing', () => {
+    expect(findButtonLabel('online', 'BLACKOUT')).toBe('Find match: BLACKOUT');
+    expect(findButtonLabel('connecting', 'BLACKOUT')).toBe('Connecting…');
+    expect(findButtonLabel('waking', 'BLACKOUT')).toBe('Waking up the server…');
+    expect(findButtonLabel('unavailable', 'BLACKOUT')).toBe('Online unavailable');
+  });
+  it('explains the wait while the free server wakes up', () => {
+    expect(serverNote('waking')).toMatch(/about a minute/);
+    expect(serverNote('unavailable')).toMatch(/can't be reached/);
+    expect(serverNote('online')).toBe('');
   });
 });

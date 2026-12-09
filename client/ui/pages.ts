@@ -10,6 +10,7 @@ import { buildStats } from '../../shared/stats';
 import { SKILL_ICON, price } from './common';
 import { inviteOpen } from './hub';
 import { session } from '../net/session';
+import { findButtonLabel, serverNote } from '../game/screens';
 import type { Gun, RankedQueue } from '../../shared/types';
 
 export function pagePlay(){
@@ -30,11 +31,11 @@ export function pagePlay(){
       ${P.cat === 'ranked' ? `<p class="ranknote">Ranked is Blackout only. A win is +25 RP, a loss −18 RP, and every 100 RP moves you up a tier. ${net === 'offline' ? 'Duo and Squad open up for real friends once online play exists.' : 'Rank points only change when a real person is on the other team.'}</p>` : ''}
       <div class="playrow">
         ${net === 'offline' ? `<button class="bigbtn" data-act="play">Play ${Q.name}</button>`
-          : `<button class="bigbtn" data-act="find" ${live ? '' : 'disabled'}>${live ? `Find match: ${Q.name}` : net === 'connecting' ? 'Connecting…' : 'Online unavailable'}</button>
+          : `<button class="bigbtn" data-act="find" ${live ? '' : 'disabled'}>${findButtonLabel(net, Q.name)}</button>
              <button class="ghost" data-act="play">Practice vs bots</button>`}
         <button class="ghost" data-act="invite">Invite a friend</button>
       </div>
-      ${net !== 'offline' ? `<p class="ranknote">${net === 'unavailable' ? 'The game server can\'t be reached right now. Practice works offline. ' : ''}Practice matches give no rewards; online matches do.</p>` : ''}
+      ${net !== 'offline' ? `<p class="ranknote">${serverNote(net)}Practice matches give no rewards; online matches do.</p>` : ''}
       ${inviteOpen ? `<p class="note" style="margin-top:14px">${net === 'offline'
         ? 'Playing with a friend needs the online game server. In this build everything runs in your browser, so for now you play against bots.'
         : 'Send a friend the game link. If you both press Find match on the same mode at the same time, you\'ll be matched together.'}</p>` : ''}

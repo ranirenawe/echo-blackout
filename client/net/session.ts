@@ -11,8 +11,9 @@ import { watchQueueErrors } from '../ui/queue';
 import { Api, localTokenStore, type Me } from './api';
 import { SERVER_URL, wsUrlFor } from './config';
 import { GameSocket } from './socket';
+import { wakeServer } from './wake';
 
-export type SessionStatus = 'offline' | 'connecting' | 'online' | 'unavailable';
+export type SessionStatus = 'offline' | 'connecting' | 'waking' | 'online' | 'unavailable';
 export const session: { status: SessionStatus; user: Me['user'] | null; api: Api | null; sock: GameSocket | null } =
   { status: SERVER_URL ? 'connecting' : 'offline', user: null, api: null, sock: null };
 
@@ -20,6 +21,10 @@ export const session: { status: SessionStatus; user: Me['user'] | null; api: Api
 export async function startSession(onChange: () => void){
   if (!SERVER_URL) return;
   const api = new Api(SERVER_URL, localTokenStore);
+  const up = await wakeServer(SERVER_URL, { fetch: (...a) => fetch(...a), sleep: ms => new Promise(r => setTimeout(r, ms)), now: () => Date.now(),
+    onSlow: () => { session.status = 'waking'; onChange(); } });
+  if (!up){ session.status = 'unavailable'; onChange(); return; }
+  session.status = 'connecting';
   try {
     const me = await api.ensureGuest();
     adoptProfile(me.profile);
