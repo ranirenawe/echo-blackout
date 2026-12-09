@@ -5,7 +5,7 @@
  */
 import type { SimEvent } from '../events';
 import type { Rewards } from '../sim/rewards';
-import type { GameState, Input, Look, Profile } from '../types';
+import type { GameState, Input, Look, Profile, Stats } from '../types';
 
 // ---------- client → server ----------
 export type ClientMsg =
@@ -25,18 +25,23 @@ export interface MatchInfo {
   slots: { name: string; team: number; look: Look | null; trail: string }[];
   tps: number;
 }
-/** An actor as a player sees it. Fields after `light` are only filled in for yourself. */
+/** An actor as a player sees it. Timers and effects that are 0 are left out (read them as 0). */
 export interface NetActor {
   id: number; slot: number; team: number; x: number; y: number; ang: number;
-  hp: number; maxHp: number; alive: boolean; light: boolean; flash: number; shield: number; phaseT: number;
-  walk: number; hitT: number; fx: { flare: number; multi: number; speed: number; cloak: number };
+  hp: number; maxHp: number; alive: boolean; light: boolean; walk: number;
+  flash?: number; shield?: number; phaseT?: number; hitT?: number;
+  fx?: { flare?: number; multi?: number; speed?: number; cloak?: number };
   isEcho?: boolean; isDecoy?: boolean; num?: number; frozen?: boolean;
+  /** Enough of the loadout to draw the gun and the flashlight cone. */
+  gun: string; range: number; half: number; nv: number;
+  // only for yourself (prediction and HUD):
   cd?: number; charges?: number; skill?: string;
+  stats?: Stats; dashT?: number; dx?: number; dy?: number; stepAcc?: number;
 }
 export interface NetBullet { x: number; y: number; vx: number; vy: number; team: number }
 export interface NetSnapshot {
   tick: number; state: GameState; loop: number; score: number[];
-  /** The last input seq the server applied for you (for client prediction). */
+  /** The last input seq the server applied for you (for client prediction); -1 before the first. */
   ack: number;
   me: NetActor | null; actors: NetActor[]; bullets: NetBullet[];
   drops: { x: number; y: number; id: string }[];

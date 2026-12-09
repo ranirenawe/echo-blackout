@@ -44,6 +44,13 @@ describe('fog-filtered snapshots', () => {
     expect(hiddenEnemies).toBeGreaterThan(0);
   });
 
+  it('shows everyone in the arena, which is lit', () => {
+    playAndCheck('arena', 16, 1500, (g, s) => {
+      const sent = new Set(s.actors.map(a => a.id));
+      for (const e of [...g.bots]) if (e.alive && e.slot !== 0) expect(sent.has(e.id)).toBe(true);
+    });
+  });
+
   it('never sends a bullet your team cannot see', () => {
     playAndCheck('blackout', 12, 4000, (g, s) => {
       for (const b of s.bullets) if (b.team !== 0) expect(teamSees(g, 0, b.x, b.y)).toBe(true);
@@ -51,9 +58,12 @@ describe('fog-filtered snapshots', () => {
   });
 
   it('always includes you, with your private fields', () => {
-    playAndCheck('blackout', 13, 600, (_g, s) => {
+    playAndCheck('blackout', 13, 600, (g, s) => {
       expect(s.me?.slot).toBe(0);
       expect(s.me?.charges).toBeTypeOf('number');
+      expect(s.me?.stats).toEqual(g.player.stats);
+      expect(s.me).toMatchObject({ dashT: g.player.dashT, dx: g.player.dx, dy: g.player.dy });
+      for (const a of s.actors){ expect(a.stats).toBeUndefined(); expect(a.gun).toBeTypeOf('string'); expect(a.range).toBeGreaterThan(0); }
       for (const a of s.actors) if (a.slot !== 0) expect(a.charges).toBeUndefined();
     });
   });

@@ -51,6 +51,27 @@ describe('Room', () => {
     expect(last.s.ack).toBe(5);
   });
 
+  it('a connected player who has not sent any input yet stands still (no bot steers them)', () => {
+    const r = setup('blackout', [0]);
+    const first = r.inbox.get('u0')!;
+    r.clock.advance(1000);
+    const snaps = first.filter(m => m.t === 'snap') as Extract<ServerMsg, { t: 'snap' }>[];
+    const a = snaps[0].s.me!, b = snaps[snaps.length - 1].s.me!;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBe(0);
+  });
+
+  it('applies every input once, in order, one per tick (so the browser can predict exactly)', () => {
+    const r = setup('blackout', [0]);
+    r.clock.advance(17);
+    const before = r.msgs('u0', 'snap').length;
+    for (let s = 1; s <= 9; s++) r.room.input('u0', s, still);
+    r.clock.advance(400);
+    const acks = r.msgs('u0', 'snap').slice(before).map(m => (m as Extract<ServerMsg, { t: 'snap' }>).s.ack);
+    for (let k = 1; k < acks.length; k++) expect(acks[k] - acks[k - 1]).toBeLessThanOrEqual(3);   // 3 ticks per snapshot
+    expect(acks[0]).toBeLessThanOrEqual(3);
+    expect(acks[acks.length - 1]).toBe(9);       // all applied, then the last one is held
+  });
+
   it('continues after the pick timer runs out with no pick', () => {
     const r = setup('blackout', [0, 1]);
     for (let i = 0; i < 200 && !r.msgs('u0', 'pick').length; i++) r.clock.advance(1000);
@@ -157,6 +178,7 @@ describe('Room', () => {
   describe('ranked points', () => {
     it('are kept when the enemy team had a human', () => {
       const r = setup('solo', [0, 1]);
+      r.room.disconnect('u1');                 // a bot plays u1, so someone wins
       r.run(15 * 60_000);
       expect(r.results.map(x => x.rewards.rpDelta).some(d => d !== 0)).toBe(true);
     });
