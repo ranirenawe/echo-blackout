@@ -1,0 +1,19 @@
+/**
+ * Text for the match screens, shared by offline and online play (no DOM here).
+ */
+import type { Rewards } from '../../shared/sim/rewards';
+
+const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+
+/** The end screen's title (HTML). */
+export function endTitle(r: Rewards, mode: string, forfeit: boolean): string {
+  if (forfeit) return '<span class="b">Surrendered</span>';
+  if (mode === 'arena') return r.place === 1 ? '<span class="a">1st place</span>' : `<span class="b">${ordinal(r.place ?? 4)} place</span>`;
+  return r.result === 'win' ? '<span class="a">Victory</span>' : r.result === 'draw' ? 'Draw' : '<span class="b">Defeat</span>';
+}
+
+/** The pick screen's timer line, `elapsed` ms after the server said `msLeft`. */
+export function pickCountdown(msLeft: number, elapsed: number): string {
+  const s = Math.ceil((msLeft - elapsed) / 1000);
+  return s > 0 ? `${s} s left to pick` : 'Picking a card for you…';
+}

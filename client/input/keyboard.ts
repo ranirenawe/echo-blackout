@@ -7,6 +7,7 @@ import { PROFILE, saveProfile } from '../core/profile';
 import { G, skipReplay, surrender } from '../game/controller';
 import { chooseUpgrade } from '../game/controller';
 import { captureMouse } from './pointer';
+import { isOnline } from '../game/online';
 import { vS, vX, vY } from '../render/camera';
 import { settingsHTML } from '../ui/settings';
 import { H, W } from '../render/view';
@@ -20,6 +21,12 @@ export let lightsDebug = false, lightOn = true, skillPress = false;
 export const setLightOn = (v: boolean) => { lightOn = v; };
 export const pressSkill = () => { skillPress = true; };
 export function togglePause(){
+  if (isOnline()){                       // online matches keep running: Esc only opens the menu
+    const p = $('pause'), open = p.classList.contains('hidden');
+    if (open){ mouse.down = false; for (const k in keys) keys[k] = false; resetFF(); $('pauseSettings').innerHTML = settingsHTML(); p.classList.remove('hidden'); if (document.pointerLockElement) document.exitPointerLock(); }
+    else p.classList.add('hidden');
+    return;
+  }
   if (G.state === 'play'){ G.state = 'paused'; mouse.down = false; for (const k in keys) keys[k] = false; resetFF(); $('pauseSettings').innerHTML = settingsHTML(); $('pause').classList.remove('hidden'); if (document.pointerLockElement) document.exitPointerLock(); }
   else if (G.state === 'paused'){ G.state = 'play'; $('pause').classList.add('hidden'); }
 }
@@ -38,7 +45,7 @@ export function initKeyboard(){
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase(); keys[k] = true;
     if (e.repeat) return;
-    if (k === 'escape' && G && (G.state === 'play' || G.state === 'paused')){ togglePause(); return; }
+    if (k === 'escape' && G && (G.state === 'play' || G.state === 'paused' || isOnline())){ togglePause(); return; }
     if (import.meta.env.DEV && k === 'l') lightsDebug = !lightsDebug;   // dev-only: see the whole map
     if (k === 'q' && G && G.state === 'play') skillPress = true;
     if (k === 'f' && G && G.state === 'play' && G.mode !== 'arena'){ lightOn = !lightOn; sfx('click'); }
@@ -47,7 +54,7 @@ export function initKeyboard(){
     if (G && G.state === 'pick' && '123'.includes(k)) chooseUpgrade(+k - 1);
   });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-  $('resumeBtn').onclick = () => { if (G && G.state === 'paused'){ togglePause(); captureMouse(); } };
+  $('resumeBtn').onclick = () => { if (G && (G.state === 'paused' || isOnline())){ togglePause(); captureMouse(); } };
   
   $('ffBtn').onclick = () => {
     const b = $('ffBtn');

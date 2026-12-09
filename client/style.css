@@ -202,3 +202,7 @@ summary::after{content:" +";color:var(--mist)} details[open] summary::after{cont
 .up.echo{border-color:#8f6bff;background:linear-gradient(180deg,#231b44,var(--panel));box-shadow:0 0 34px -10px rgba(143,107,255,.7)}
 .up.echo .n{color:#c2a8ff}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* online: shown while the game socket reconnects during a match */
+.netbanner{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:8px;
+  background:rgba(20,22,30,.92);border:1px solid #ff5a4f;color:#ffd7d3;font:600 14px Barlow,sans-serif}

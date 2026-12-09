@@ -8,6 +8,7 @@ import { DROPS } from '../../shared/config/items';
 import { QUEUES } from '../../shared/config/queues';
 import { PROFILE } from '../core/profile';
 import { G } from '../game/controller';
+import { isOnline, onlineSocket } from '../game/online';
 import { fx } from '../game/fx';
 import { keys, lightOn, lightsDebug, mouse } from '../input/keyboard';
 import { ctx, dpr } from './canvas';
@@ -51,7 +52,9 @@ export function drawHUD(){
   }
   // top corners: match information only (no controls up here any more)
   ctx.textAlign = 'left'; ctx.font = '13px Barlow, sans-serif'; ctx.fillStyle = '#8c94a8';
-  const info = G.mode === 'arena' ? `Arena, level ${PROFILE.level}` : G.size > 1 ? `${G.ranked ? 'Ranked ' : ''}${QUEUES[G.queue].name} ${G.size}v${G.size}. Alive: ${[G.player, ...G.bots].filter(o => o.team === 0 && o.alive).length} vs ${G.bots.filter(o => o.team === 1 && o.alive).length}` : `${G.ranked ? 'Ranked solo' : 'Blackout'} vs bot (${G.bot.stats.gun}, ${SKILLS[G.bot.skill].name})`;
+  const sock = onlineSocket(), ping = sock && Number.isFinite(sock.rtt) ? ` · ${Math.round(sock.rtt)} ms` : '';
+  const vs = G.slots.filter(s => s.team !== 0).map(s => s.name).join(', ');
+  const info = isOnline() ? `Online ${G.ranked ? 'ranked ' : ''}${QUEUES[G.queue].name}${G.size > 1 ? ` ${G.size}v${G.size}` : ''} vs ${vs}${ping}` : G.mode === 'arena' ? `Arena, level ${PROFILE.level}` : G.size > 1 ? `${G.ranked ? 'Ranked ' : ''}${QUEUES[G.queue].name} ${G.size}v${G.size}. Alive: ${[G.player, ...G.bots].filter(o => o.team === 0 && o.alive).length} vs ${G.bots.filter(o => o.team === 1 && o.alive).length}` : `${G.ranked ? 'Ranked solo' : 'Blackout'} vs bot (${G.bot.stats.gun}, ${SKILLS[G.bot.skill].name})`;
   ctx.fillText(info, 16, 14);
   if (G.owned[0].length) ctx.fillText(`Your upgrades: ${G.owned[0].join(', ')}`, 16, 34);
   if (lightsDebug && playing){ ctx.fillStyle = '#ffcc4d'; ctx.fillText('Lights on (debug, press L)', 16, 54); }
@@ -69,7 +72,7 @@ export function drawHUD(){
   } else {
     ctx.textAlign = 'right'; ctx.fillStyle = '#8c94a8';
     ctx.fillText(`Echoes: your team ${G.echoRecs.filter(r => r.team === TEAM_P).length}, enemy ${G.echoRecs.filter(r => r.team !== TEAM_P).length}`, Ww - 16, 14);
-    if (G.size === 1 && G.owned[1].length) ctx.fillText(`Bot upgrades: ${G.owned[1].join(', ')}`, Ww - 16, 34);
+    if (!isOnline() && G.size === 1 && G.owned[1].length) ctx.fillText(`Bot upgrades: ${G.owned[1].join(', ')}`, Ww - 16, 34);
   }
 
   if (playing){
@@ -156,7 +159,7 @@ export function drawHUD(){
     ctx.fillStyle = 'rgba(255,90,79,0.10)'; ctx.fillRect(0, 0, innerWidth, innerHeight);
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 32px "Big Shoulders Display", sans-serif'; ctx.fillText('KILL REPLAY', cx, 74);
     ctx.font = '17px Barlow, sans-serif'; ctx.fillStyle = COLORS[G.kill.killer.team]; ctx.fillText(`${who(G.kill.killer)} killed ${who(G.kill.victim)}`, cx, 106);
-    ctx.fillStyle = '#8a93a6'; ctx.font = '13px Barlow, sans-serif'; ctx.fillText('click or space to skip', cx, innerHeight - 90);
+    if (!isOnline()){ ctx.fillStyle = '#8a93a6'; ctx.font = '13px Barlow, sans-serif'; ctx.fillText('click or space to skip', cx, innerHeight - 90); }
   }
   if (G.state === 'rewind'){
     ctx.fillStyle = `rgba(79,209,255,${0.08 + 0.06*Math.sin(G.rewindT/3)})`; ctx.fillRect(0, 0, innerWidth, innerHeight);

@@ -21,6 +21,9 @@ import { resize } from '../render/canvas';
 import { setViewMap } from '../render/view';
 import { prepareMapVisuals } from '../render/world';
 import { applyEvents, fx, resetFx, stepFx } from './fx';
+import { isOnline, leaveOnline, onlinePick, onlineSurrender, onlineTick, onlineView } from './online';
+import { endTitle } from './screens';
+import type { Rewards } from '../../shared/sim/rewards';
 
 /**
  * The running match. It is null in the menus; every function that touches it is only reached
@@ -28,7 +31,9 @@ import { applyEvents, fx, resetFx, stepFx } from './fx';
  */
 export let G: Game = null as unknown as Game;
 /** Drops the current match (back to the menu). */
-export const clearMatch = () => { G = null as unknown as Game; };
+export const clearMatch = () => { G = null as unknown as Game; leaveOnline(); };
+/** Puts a match on screen (the online driver uses this for its view of the server's match). */
+export const setMatch = (g: Game) => { G = g; };
 
 /** Starts a match against bots in this browser. */
 export function startOfflineMatch(queue: string = PROFILE.queue || 'blackout'){
@@ -41,6 +46,7 @@ export function startOfflineMatch(queue: string = PROFILE.queue || 'blackout'){
 
 /** One fixed-rate tick: your input in, events out to effects and screens. */
 export function runTick(){
+  if (onlineView()) return onlineTick();
   if (!G) return;
   const inputs = new Map<number, Input>();
   if (G.state === 'play' && !(import.meta.env.DEV && window.__autopilot)) inputs.set(0, playerInput());
@@ -62,9 +68,10 @@ function onScreenEvent(e: SimEvent){
 }
 
 /** Kill-cam: skip to the next screen. */
-export function skipReplay(){ if (G && G.state === 'replay'){ afterRound(G); handleEvents(); } }
+export function skipReplay(){ if (G && !isOnline() && G.state === 'replay'){ afterRound(G); handleEvents(); } }
 /** Pick upgrade card `index` (0-2); bots pick theirs and the next loop rewinds in. */
 export function chooseUpgrade(index: number){
+  if (isOnline()) return onlinePick(index);
   if (!G || G.state !== 'pick') return;
   $('pick').classList.add('hidden');
   choosePick(G, 0, index);
@@ -72,7 +79,16 @@ export function chooseUpgrade(index: number){
   handleEvents();
 }
 /** Surrender: counts as a loss. */
-export function surrender(){ G.forfeit = true; finishMatch(G); handleEvents(); }
+export function surrender(){ if (isOnline()) return onlineSurrender(); G.forfeit = true; finishMatch(G); handleEvents(); }
+/** End screen "Play again": a new offline match, or back into the same online queue. */
+export function playAgain(){
+  $('end').classList.add('hidden');
+  if (isOnline()){ const q = G.queue; requeue(q); return; }
+  startOfflineMatch();
+}
+let requeue: (queue: string) => void = () => {};
+/** The menu tells the controller how to queue again (it owns the queue screen). */
+export function setRequeue(fn: (queue: string) => void){ requeue = fn; }
 
 function showPick(){
   releaseMouse();
@@ -84,31 +100,35 @@ function showPick(){
   $('pick').classList.remove('hidden');
 }
 
-const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+export interface EndInfo {
+  r: Rewards; mode: string; queue: string; size: number; score: number[]; ranked: boolean; forfeit: boolean;
+  ups: number; gems: number; rpBefore: number; names: string[]; online: boolean;
+}
 function showEnd(){
   releaseMouse();
-  const ff = !!G.forfeit, sc = G.score;
   const r = computeRewards(G, 0, { boost: PROFILE.boost });
-  const rq = G.queue as RankedQueue, rpBefore = G.ranked ? PROFILE.rp[rq] : 0;
+  const rpBefore = G.ranked ? PROFILE.rp[G.queue as RankedQueue] : 0;
   const { levelsGained: ups, gemsGained: gems } = applyRewards(PROFILE, r, G.queue);
   saveProfile();
-  let title, scoreText, rankLine = '';
-  if (G.mode === 'arena'){
-    title = ff ? '<span class="b">Surrendered</span>' : r.place === 1 ? '<span class="a">1st place</span>' : `<span class="b">${ordinal(r.place ?? 4)} place</span>`;
-    scoreText = sc.map((k, i) => [k, i]).sort((a, b) => b[0] - a[0]).map(([k, i]) => `${G.slots[i].name} ${k}`).join(' · ');
-  } else {
+  showEndScreen({ r, mode: G.mode, queue: G.queue, size: G.size, score: G.score, ranked: G.ranked, forfeit: !!G.forfeit, ups, gems, rpBefore, names: G.slots.map(s => s.name), online: false });
+}
+/** The end screen, from rewards worked out here (offline) or by the server (online). PROFILE already updated. */
+export function showEndScreen(e: EndInfo){
+  const { r, score: sc } = e, rq = e.queue as RankedQueue;
+  let scoreText, rankLine = '';
+  if (e.mode === 'arena') scoreText = sc.map((k, i) => [k, i]).sort((a, b) => b[0] - a[0]).map(([k, i]) => `${e.names[i]} ${k}`).join(' · ');
+  else {
     const [p, b] = sc;
-    title = ff ? '<span class="b">Surrendered</span>' : r.result === 'win' ? '<span class="a">Victory</span>' : r.result === 'draw' ? 'Draw' : '<span class="b">Defeat</span>';
-    scoreText = G.size > 1 ? `YOUR TEAM ${p} — ${b} ENEMY` : `YOU ${p} — ${b} BOT`;
-    if (G.ranked){
-      const t0 = tierOf(rpBefore), t1 = tierOf(PROFILE.rp[rq]), d = r.rpDelta;
-      rankLine = `<div style="color:${TIER_COLOR[t1.i]}">${QUEUES[G.queue].name} rank: ${t1.name} · ${PROFILE.rp[rq]} RP (${d >= 0 ? '+' : ''}${d})${t1.i > t0.i ? ' · PROMOTED!' : t1.i < t0.i ? ' · demoted' : ''}</div>`;
+    scoreText = e.size > 1 ? `YOUR TEAM ${p} — ${b} ENEMY` : e.online ? `YOU ${p} — ${b} ${e.names[1] ?? 'ENEMY'}` : `YOU ${p} — ${b} BOT`;
+    if (e.ranked){
+      const t0 = tierOf(e.rpBefore), t1 = tierOf(PROFILE.rp[rq]), d = r.rpDelta;
+      rankLine = `<div style="color:${TIER_COLOR[t1.i]}">${QUEUES[e.queue].name} rank: ${t1.name} · ${PROFILE.rp[rq]} RP (${d >= 0 ? '+' : ''}${d})${t1.i > t0.i ? ' · PROMOTED!' : t1.i < t0.i ? ' · demoted' : ''}</div>`;
     }
   }
-  $('endTitle').innerHTML = title;
+  $('endTitle').innerHTML = endTitle(r, e.mode, e.forfeit);
   $('endScore').textContent = scoreText;
-  $('endRewards').innerHTML = `<div>+${r.xp} XP${r.boostUsed ? ' (2× boost)' : ''} &nbsp; <span class="gold">+${r.coins} coins</span>${gems ? ` &nbsp; <span class="gem">+${gems} gem</span>` : ''}</div>` +
-    rankLine + (ups ? `<div class="gold">LEVEL UP! You're level ${PROFILE.level} · +${ups} upgrade pick${ups > 1 ? 's' : ''} in the skill tree</div>` : `<div class="mut">${PROFILE.xp}/${xpNeed(PROFILE.level)} XP to level ${PROFILE.level + 1}</div>`);
+  $('endRewards').innerHTML = `<div>+${r.xp} XP${r.boostUsed ? ' (2× boost)' : ''} &nbsp; <span class="gold">+${r.coins} coins</span>${e.gems ? ` &nbsp; <span class="gem">+${e.gems} gem</span>` : ''}</div>` +
+    rankLine + (e.ups ? `<div class="gold">LEVEL UP! You're level ${PROFILE.level} · +${e.ups} upgrade pick${e.ups > 1 ? 's' : ''} in the skill tree</div>` : `<div class="mut">${PROFILE.xp}/${xpNeed(PROFILE.level)} XP to level ${PROFILE.level + 1}</div>`);
   $('end').classList.remove('hidden');
-  ambientStop(); sfxNow(!ff && r.result === 'win' ? 'win' : 'lose');
+  ambientStop(); sfxNow(!e.forfeit && r.result === 'win' ? 'win' : 'lose');
 }
