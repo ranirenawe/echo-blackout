@@ -103,4 +103,5 @@ describe('simulation fingerprint', () => {
     expect(got).toEqual(FINGERPRINTS);
   });
 });
-const FINGERPRINTS: string[] = ["df432552","65b7a59c","3807ba09","7628c18e","5f58bad0","76f0c6f8","868f0ff7","2bd2a86d","e72f0f91"];
+// blackout and duo changed with card tiers (Dec 2026); arena has no cards and kept its values
+const FINGERPRINTS: string[] = ["74a9e5a2","f50895f1","257d9447","5c2b33f2","90a9e0fe","2bb86ec2","868f0ff7","2bd2a86d","e72f0f91"];

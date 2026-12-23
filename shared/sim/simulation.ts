@@ -5,7 +5,7 @@ import { SKILLS } from '../config/arsenal';
 import { ARENA, R } from '../config/constants';
 import { emit, type HitKind } from '../events';
 import { useSkill } from './skills';
-import { ECHO_DMG } from './upgrades';
+import { echoShare } from './upgrades';
 import { collide, inWall } from '../world/geometry';
 import type { Entity, Game, Input } from '../types';
 
@@ -50,7 +50,7 @@ export function stepEntity(g: Game, e: Entity, inp: Input){
     emit(g, {type: 'shot', by: e.id, x: e.x, y: e.y, ang: e.ang, gun: st.gunId, echo: e.isEcho});
     for (const a of angs){
       const ca = Math.cos(a), sa = Math.sin(a);
-      g.bullets.push({x: e.x + ca*(R+4), y: e.y + sa*(R+4), vx: ca*st.bspeed, vy: sa*st.bspeed, team: e.team, owner: e, life: st.life, dmg: st.dmg * (e.isEcho ? ECHO_DMG : 1)});
+      g.bullets.push({x: e.x + ca*(R+4), y: e.y + sa*(R+4), vx: ca*st.bspeed, vy: sa*st.bspeed, team: e.team, owner: e, life: st.life, dmg: st.dmg * (e.isEcho ? echoShare(g, e.slot) : 1)});
     }
   }
 }

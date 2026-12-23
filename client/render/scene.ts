@@ -11,6 +11,7 @@ import { lightsDebug } from '../input/keyboard';
 import { cam, setShake, updateCamera, worldT } from './camera';
 import { ctx, cv, lc, lctx } from './canvas';
 import { drawDrops, drawEntity, drawPerson } from './entities';
+import { drawAirFx, drawFloorFx, drawGlow } from './fxdraw';
 import { drawHUD } from './hud';
 import { background, MOTES, cutCircle, cutLight, drawWallBlock, lightPath, onScreen } from './world';
 import { H, W } from './view';
@@ -27,12 +28,7 @@ function drawScene(v: Snapshot, lit: boolean, live: boolean){
   for (const m of MOTES){ m.x = (m.x + m.vx + W) % W; m.y = (m.y + m.vy + H) % H; ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.5 + m.p); ctx.fillRect(m.x, m.y, m.s, m.s); }
   ctx.globalAlpha = 1;
   if (live){
-    for (const d of fx.decals){
-      const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
-      g.addColorStop(0, 'rgba(0,0,0,0.65)'); g.addColorStop(0.6, 'rgba(0,0,0,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2); ctx.fill();
-      ctx.globalAlpha = 0.18; ctx.strokeStyle = d.color; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.55, 0, Math.PI*2); ctx.stroke(); ctx.globalAlpha = 1;
-    }
+    drawFloorFx(ctx, fx);
     for (const c of fx.corpses){
       ctx.save(); ctx.globalAlpha = Math.min(1, c.t / 60) * 0.95;
       ctx.translate(c.x, c.y); ctx.rotate(c.ang); ctx.scale(1 - 0.25 * c.fall, 1 + 0.12 * c.fall);
@@ -73,6 +69,10 @@ function drawScene(v: Snapshot, lit: boolean, live: boolean){
       const g = ctx.createRadialGradient(e.x, e.y, 8, e.x, e.y, e.stats.range);
       g.addColorStop(0, `rgba(255,215,150,${e.isEcho || e.isDecoy ? 0.06 : 0.12})`); g.addColorStop(1, 'rgba(255,215,150,0)');
       ctx.fillStyle = g; lightPath(ctx, e); ctx.fill();
+      if (!e.isEcho && !e.isDecoy){                                  // hot spot near the lamp
+        const h = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.stats.range * 0.45);
+        h.addColorStop(0, 'rgba(255,205,130,.2)'); h.addColorStop(1, 'rgba(255,205,130,0)'); ctx.fillStyle = h; ctx.fill();
+      }
     }
     ctx.globalCompositeOperation = 'source-over';
     for (const z of zones){ const g = ctx.createRadialGradient(z.x, z.y, z.r * 0.6, z.x, z.y, z.r); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI*2); ctx.fill(); }
@@ -91,27 +91,22 @@ function drawScene(v: Snapshot, lit: boolean, live: boolean){
     ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
   for (const e of ents) if (e.team === TEAM_P){
+    if (e.isEcho){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.28; drawGlow(ctx, e.x, e.y, 38, COLORS[e.team]); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (e.isDecoy){ e.label = 'D'; drawEntity(e, 0.5); } else drawEntity(e, e.isEcho ? 0.5 : 1);
   }
-  // glowing bullets
-  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  // bullets: a hot core, a tapering tail and a pool of light
+  ctx.globalCompositeOperation = 'lighter';
   for (const b of bullets){
-    const g = ctx.createLinearGradient(b.x - b.vx*2.2, b.y - b.vy*2.2, b.x, b.y);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, COLORS[b.team]);
-    ctx.strokeStyle = g; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(b.x - b.vx*2.2, b.y - b.vy*2.2); ctx.lineTo(b.x, b.y); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x, b.y, 1.8, 0, Math.PI*2); ctx.fill();
+    const v = Math.hypot(b.vx, b.vy) || 1, nx = -b.vy / v, ny = b.vx / v, col = COLORS[b.team], tx = b.x - b.vx * 3, ty = b.y - b.vy * 3;
+    ctx.globalAlpha = 0.5; drawGlow(ctx, b.x, b.y, 22, col);
+    ctx.globalAlpha = 0.6; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(b.x + nx * 2.4, b.y + ny * 2.4); ctx.lineTo(b.x - nx * 2.4, b.y - ny * 2.4); ctx.lineTo(tx, ty); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(b.x + nx * 1.3, b.y + ny * 1.3); ctx.lineTo(b.x - nx * 1.3, b.y - ny * 1.3); ctx.lineTo(b.x - b.vx * 1.2, b.y - b.vy * 1.2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, 1.9, 0, Math.PI*2); ctx.fill();
   }
-  // particles + shockwave rings (live only)
-  if (live){
-    for (const p of fx.parts){
-      const a = p.life / p.max;
-      if (p.color === 'smoke'){ ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a * 0.22; ctx.fillStyle = '#8a93a6'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); continue; }
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.5 + a * 0.5), 0, Math.PI*2); ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'lighter';
-    for (const r of fx.rings){ ctx.globalAlpha = r.life / 24 * 0.7; ctx.strokeStyle = r.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke(); }
-  }
+  // gunfire lights the floor warm, no further than the flash itself reaches (a silencer still hides you)
+  for (const e of ents) if (e.flash > 0){ ctx.globalAlpha = 0.5 * e.flash / e.stats.flashT; drawGlow(ctx, e.x + Math.cos(e.ang) * 14, e.y + Math.sin(e.ang) * 14, e.stats.flashR * 0.85, '#ffb45a'); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (live) drawAirFx(ctx, fx);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 export function render(){

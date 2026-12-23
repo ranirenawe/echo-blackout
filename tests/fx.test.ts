@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyEvents, createFx, setSound, type Fx } from '../client/game/fx';
+import { applyEvents, createFx, setSound, stepFx, type Fx } from '../client/game/fx';
 import type { SimEvent } from '../shared/events';
 import type { Actor, Game } from '../shared/types';
 
@@ -75,5 +75,41 @@ describe('toasts', () => {
     for (let i = 0; i < 5; i++) run(ev({ type: 'dropSpawn', drop: 'flare', x: 0, y: 0 }));
     expect(fx.toasts).toHaveLength(3);
     expect(fx.toasts[0].text).toBe('FLARE dropped');
+  });
+});
+
+describe('fair play: effects never point at someone in the dark', () => {
+  it('an enemy shot drops its casing on the floor layer (under the darkness) and adds no glow above it', () => {
+    run(ev({ type: 'shot', by: 3, x: 300, y: 50, ang: 0, gun: 'pistol', echo: false }));
+    expect(fx.shells).toHaveLength(1);
+    expect(fx.glows).toHaveLength(0);
+  });
+  it('a dashing enemy leaves afterimages only on the floor layer; yours are drawn on top', () => {
+    const foe = g.bots[0]; foe.dashT = 5; g.player.dashT = 5; g.state = 'play'; g.tick = 0;
+    stepFx(fx, g);
+    expect(fx.ghosts.find(x => x.x === foe.x)?.hidden).toBe(true);
+    expect(fx.ghosts.find(x => x.x === g.player.x)?.hidden).toBe(false);
+  });
+  it('a cloaked enemy leaves no afterimages at all', () => {
+    const foe = g.bots[0]; foe.dashT = 5; foe.fx.cloak = 100; g.state = 'play'; g.tick = 0;
+    stepFx(fx, g);
+    expect(fx.ghosts.some(x => x.x === foe.x)).toBe(false);
+  });
+});
+
+describe('hit marker', () => {
+  it('shows when you hit an enemy, not when someone else does', () => {
+    const hit = (by: number) => ev({ type: 'hit', target: 3, by, x: 5, y: 6, ex: 300, ey: 50, ang: 0, kind: 'flesh' });
+    run(hit(2)); expect(fx.hitmark).toBe(0);
+    run(hit(1)); expect(fx.hitmark).toBeGreaterThan(0);
+  });
+});
+
+describe('long matches', () => {
+  it('casings and wall marks are capped', () => {
+    for (let i = 0; i < 500; i++) run(ev({ type: 'shot', by: 1, x: 0, y: 0, ang: 0, gun: 'pistol', echo: false }), ev({ type: 'wallHit', x: i, y: 0, ang: 0 }));
+    expect(fx.shells.length).toBeLessThanOrEqual(90);
+    expect(fx.marks.length).toBeLessThanOrEqual(120);
+    expect(fx.parts.length).toBeLessThanOrEqual(600);
   });
 });

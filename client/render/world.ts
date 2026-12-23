@@ -82,6 +82,8 @@ export function lightPath(c: CanvasRenderingContext2D, e: Actor){
 }
 // skip lights the camera can't see; echoes and decoys use fewer rays
 export const onScreen = (x: number, y: number, r: number) => x + r > -vX / vS && x - r < (innerWidth - vX) / vS && y + r > -vY / vS && y - r < (innerHeight - vY) / vS;
+/** Light bites this far into a wall so its edge catches the beam. Every map wall is at least 30 thick, so it never shows the other side. */
+const WALL_LIT = 7;
 export function cutLight(c: CanvasRenderingContext2D, e: Actor, k = 1){
   if (!onScreen(e.x, e.y, e.stats.range)) return;
   const {half, range} = e.stats, n = e.isEcho || e.isDecoy || k < 1 ? 24 : 48;
@@ -90,7 +92,7 @@ export function cutLight(c: CanvasRenderingContext2D, e: Actor, k = 1){
   c.fillStyle = g; c.beginPath(); c.moveTo(e.x, e.y);
   for (let i = 0; i <= n; i++){
     const a = e.ang - half + 2*half*i/n, cs = Math.cos(a), sn = Math.sin(a);
-    const d = castRay(G.world, e.x, e.y, cs, sn, range);
+    const hit = castRay(G.world, e.x, e.y, cs, sn, range), d = Math.min(range, hit + WALL_LIT);
     c.lineTo(e.x + cs*d, e.y + sn*d);
   }
   c.closePath(); c.fill();

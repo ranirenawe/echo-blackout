@@ -5,15 +5,17 @@ import type { DropDef, Upgrade } from '../types';
 export const GEM_PACKS = [{gems: 1, coins: 150}, {gems: 10, coins: 1300}];
 export const BOOST = {gems: 3, matches: 3};
 
+/** What tiers I to IV of each card give. Every pick of the same card is worth more than the last. */
+const by = (steps: number[], tier = 1) => steps[Math.min(steps.length, Math.max(1, tier)) - 1];
 export const UPGRADES: Upgrade[] = [
-  {id: 'echo',     name: 'ECHO',       desc: 'Your last run comes back as an echo every loop, with 33% of your HP and damage. When its replay ends, it fights on as an AI teammate. Max 3 per match.'},
-  {id: 'rapid',    name: 'Rapid fire', desc: 'Fire rate +25%',          apply: s => s.cd = Math.max(4, Math.round(s.cd * 0.75))},
-  {id: 'wide',     name: 'Wide beam',  desc: 'Flashlight angle +30%',   apply: s => s.half = Math.min(1.3, s.half * 1.3)},
-  {id: 'long',     name: 'Long beam',  desc: 'Flashlight range +25%',   apply: s => s.range *= 1.25},
-  {id: 'armor',    name: 'Armor',      desc: '+25 max HP',              apply: s => s.hp += 25},
-  {id: 'swift',    name: 'Swift',      desc: 'Move speed +15%',         apply: s => s.speed *= 1.15},
-  {id: 'silencer', name: 'Silencer',   desc: 'Your muzzle flash is 50% smaller', apply: s => s.flashR *= 0.5},
-  {id: 'velocity', name: 'Velocity',   desc: 'Bullet speed +30%',       apply: s => s.bspeed *= 1.3},
+  {id: 'echo',     name: 'ECHO',       desc: 'Your last run comes back every loop and fights beside you.'},
+  {id: 'rapid',    name: 'Rapid fire', desc: 'Faster shooting',         apply: (s, t) => s.cd = Math.max(4, Math.round(s.cd * by([0.75, 0.73, 0.71, 0.68], t)))},
+  {id: 'wide',     name: 'Wide beam',  desc: 'Wider flashlight',        apply: (s, t) => s.half = Math.min(1.3, s.half * by([1.3, 1.32, 1.35, 1.4], t))},
+  {id: 'long',     name: 'Long beam',  desc: 'Longer flashlight',       apply: (s, t) => s.range *= by([1.25, 1.27, 1.3, 1.35], t)},
+  {id: 'armor',    name: 'Armor',      desc: 'More health',             apply: (s, t) => s.hp += by([25, 30, 35, 45], t)},
+  {id: 'swift',    name: 'Swift',      desc: 'Faster movement',         apply: (s, t) => s.speed *= by([1.15, 1.16, 1.17, 1.2], t)},
+  {id: 'silencer', name: 'Silencer',   desc: 'Smaller muzzle flash',    apply: (s, t) => s.flashR *= by([0.5, 0.45, 0.4, 0.3], t)},
+  {id: 'velocity', name: 'Velocity',   desc: 'Faster bullets',          apply: (s, t) => s.bspeed *= by([1.3, 1.32, 1.35, 1.4], t)},
 ];
 
 export const DROPS: DropDef[] = [

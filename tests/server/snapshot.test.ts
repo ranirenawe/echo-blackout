@@ -74,7 +74,7 @@ describe('fog-filtered snapshots', () => {
     expect(states).toEqual(new Set(['play', 'replay', 'pick', 'rewind']));
     expect(g.state).toBe('over');
     expect(buildSnapshot(g, 0, 0, []).state).toBe('over');
-    expect(biggest).toBeLessThan(4096);
+    expect(biggest).toBeLessThan(5120);   // a full Duo fight (10 characters, 17 bullets) peaks near 4.9 KB; typical is 1.5 KB
   });
 });
 

@@ -31,7 +31,8 @@ export interface TrailParticle {
   life: number; max: number; size: number; seed: number; color: string;
 }
 
-export interface Upgrade { id: string; name: string; desc: string; apply?: (s: Stats) => void; }
+/** A between-loop card. `apply` gets the tier being taken (1-4; default 1). */
+export interface Upgrade { id: string; name: string; desc: string; apply?: (s: Stats, tier?: number) => void; }
 export interface DropDef { id: string; name: string; tag: string; color: string; }
 export interface MapDef { w: number; h: number; spawns: Spawn[]; spawnPool?: [number, number][]; drops: [number, number][]; walls: Rect[]; }
 export interface Queue { cat: 'casual' | 'ranked'; map: string; size: number; name: string; desc: string; }
@@ -109,10 +110,12 @@ export interface EchoRecord { slot: number; team: number; inputs: Input[]; stats
 
 export type GameState = 'play' | 'pick' | 'replay' | 'rewind' | 'paused' | 'over';
 
-export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; drag: number; }
-export interface Ring { x: number; y: number; r: number; life: number; color: string; }
+export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; drag: number;
+  /** How it is drawn: a round ember (default), a streak, or a tumbling splinter. */
+  kind?: 'spark' | 'shard'; rot?: number; spin?: number; }
+export interface Ring { x: number; y: number; r: number; life: number; color: string; big?: boolean; }
 export interface Corpse { x: number; y: number; ang: number; look: Look; gunId: string; vx: number; vy: number; spin: number; fall: number; t: number; }
-export interface Decal { x: number; y: number; r: number; color: string; }
+export interface Decal { x: number; y: number; r: number; color: string; drops?: [number, number, number][]; }
 export interface Popup { text: string; color: string; t: number; big?: boolean; mark?: boolean; }
 export interface Toast { text: string; color: string; t: number; }
 export interface Barrier extends Point { w: number; h: number; t: number; team: number; }

@@ -19,6 +19,7 @@ import { prepareMapVisuals } from '../render/world';
 import { G, setMatch, showEndScreen } from './controller';
 import { applyEvents, fx, resetFx, stepFx } from './fx';
 import { needFallbackEnd, pickCountdown } from './screens';
+import { closeCards, markPicked, openCards } from '../ui/cards';
 import { InputGate } from '../net/inputGate';
 import { adoptProfile, session } from '../net/session';
 
@@ -98,21 +99,18 @@ function showPick(offers: UpgradeCard[], msLeft: number){
   $('pickTitle').textContent = g.sudden ? 'Tied. Sudden death is next' : `Loop ${g.loop} is over. Pick an upgrade`;
   const tick = () => { $('pickSub').textContent = pickCountdown(msLeft, performance.now() - t0); };
   tick(); if (pickTimer) clearInterval(pickTimer); pickTimer = setInterval(tick, 250);
-  $('cards').innerHTML = offers.map((u, i) =>
-    `<button class="up${u.id === 'echo' ? ' echo' : ''}" data-i="${i}"><span class="k">Press ${i+1}</span><span class="n">${u.name}</span><span class="d">${u.desc}</span></button>`).join('');
-  $('cards').querySelectorAll<HTMLButtonElement>('button').forEach(b => b.onclick = () => onlinePick(Number(b.dataset.i)));
-  $('pick').classList.remove('hidden');
+  openCards(offers, g.player.stats, g.owned[0], onlinePick);
 }
 /** Sends your pick; the screen waits for the others until the server moves on. */
 export function onlinePick(index: number){
   if (!sock || $('pick').classList.contains('hidden') || $('cards').dataset.done) return;
   sock.send({ t: 'pick', index });
-  $('cards').dataset.done = '1';
-  $('cards').innerHTML = '<div class="mut">Waiting for the other players…</div>';
+  markPicked(index);
+  $('pickTitle').textContent = 'Waiting for the other players';
 }
 function hidePick(){
   if ($('pick').classList.contains('hidden')) return;
-  $('pick').classList.add('hidden'); delete $('cards').dataset.done;
+  closeCards(!!$('cards').dataset.done);
   if (pickTimer) clearInterval(pickTimer); pickTimer = null;
 }
 

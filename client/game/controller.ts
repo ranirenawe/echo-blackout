@@ -23,6 +23,7 @@ import { prepareMapVisuals } from '../render/world';
 import { applyEvents, fx, resetFx, stepFx } from './fx';
 import { isOnline, leaveOnline, onlinePick, onlineSurrender, onlineTick, onlineView } from './online';
 import { endTitle } from './screens';
+import { closeCards, markPicked, openCards } from '../ui/cards';
 import type { Rewards } from '../../shared/sim/rewards';
 
 /**
@@ -73,7 +74,8 @@ export function skipReplay(){ if (G && !isOnline() && G.state === 'replay'){ aft
 export function chooseUpgrade(index: number){
   if (isOnline()) return onlinePick(index);
   if (!G || G.state !== 'pick') return;
-  $('pick').classList.add('hidden');
+  if (!G.offers[0]?.[index]) return;
+  markPicked(index); closeCards(true);
   choosePick(G, 0, index);
   resolvePickPhase(G);
   handleEvents();
@@ -94,10 +96,7 @@ function showPick(){
   releaseMouse();
   $('pickTitle').textContent = G.sudden ? 'Tied. Sudden death is next' : `Loop ${G.loop} is over. Pick an upgrade`;
   $('pickSub').textContent = (G.kill ? `${who(G.kill.killer)} killed ${who(G.kill.victim)}.` : 'Nobody died this loop.') + ` You have ${echoCount(G, 0)} of ${MAX_ECHOES} echoes.`;
-  $('cards').innerHTML = (G.offers[0] ?? []).map((u, i) =>
-    `<button class="up${u.id === 'echo' ? ' echo' : ''}" data-i="${i}"><span class="k">Press ${i+1}</span><span class="n">${u.name}</span><span class="d">${u.desc}</span></button>`).join('');
-  $('cards').querySelectorAll<HTMLButtonElement>('button').forEach(b => b.onclick = () => chooseUpgrade(Number(b.dataset.i)));
-  $('pick').classList.remove('hidden');
+  openCards(G.offers[0] ?? [], G.player.stats, G.owned[0], chooseUpgrade);
 }
 
 export interface EndInfo {

@@ -13,8 +13,11 @@ Built from scratch with **TypeScript and the Canvas 2D API**, with no game engin
 - **Blackout (1v1, ranked solo/duo/squad):** 5 loops of 30 seconds in a dark warehouse. Kill the other side to take the loop.
 - **Between loops** you pick one of three upgrades: faster fire, wider beam, more HP... or **ECHO**.
 - **ECHO** records every input you made during the loop. From then on, each loop starts with your echo replaying that run next to you, with 33% of your HP and damage. When its recording runs out, it keeps fighting as an AI teammate. Up to 3 per match, and the enemy can build them too.
+- **Cards have four tiers.** Pick the same card again and it comes back stronger, from I to IV. ECHO's fourth tier adds no fourth echo; it makes all three stronger (50%).
 - **Arena:** a lit 4-player free-for-all on a bigger map, first to 10 kills.
 - **Progression:** XP and levels, a skill tree with branching paths, guns and skills to buy, outfits and trails, rank tiers (Bronze to Master) per ranked queue. Saved in the browser.
+
+![Upgrade cards between loops, each with its tier and your numbers before and after](docs/media/cards.png)
 
 | | |
 |---|---|
@@ -60,7 +63,7 @@ shared/                the game itself: runs in the browser today, and on a serv
     ├── simulation.ts    movement, shooting, hits
     ├── ai.ts            bot decisions (sight, hearing, steering)
     ├── visibility.ts    what each team can see in the dark
-    ├── upgrades.ts      between-loop picks, ECHO recordings
+    ├── upgrades.ts      between-loop picks, card tiers, ECHO recordings
     ├── rewards.ts       XP, coins and rank points for a finished match
     └── skills.ts, drops.ts, names.ts
 client/                everything that needs a browser

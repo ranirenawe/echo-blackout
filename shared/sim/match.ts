@@ -13,7 +13,7 @@ import type { Entity, Game, Input, Look, Slot, Spawn, Stats } from '../types';
 import { createWorld, setBarriers } from '../world/world';
 import { newAI } from './ai';
 import { planDrops } from './drops';
-import { enterPickPhase } from './upgrades';
+import { echoShare, enterPickPhase } from './upgrades';
 
 /** A human player joining a match. */
 export interface PlayerSetup {
@@ -91,8 +91,7 @@ export function startLoop(g: Game){
   g.bots = g.roundStats.slice(1).map((st, i) => Object.assign(makeEntity(g, i + 1, false, [], st, g.skills[i + 1]), {ai: newAI()}));
   g.bot = g.bots[0];
   [g.player, ...g.bots].forEach(e => e.trail = g.slotTrails[e.slot]);
-  const ECHO_HP = 0.33;
-  g.echoes = g.echoRecs.map(r => { const hp = Math.round(r.stats.hp * ECHO_HP); return Object.assign(makeEntity(g, r.slot, true, r.inputs, r.stats, r.skill, r.start), {num: r.num, hp, maxHp: hp}); });
+  g.echoes = g.echoRecs.map(r => { const hp = Math.round(r.stats.hp * echoShare(g, r.slot)); return Object.assign(makeEntity(g, r.slot, true, r.inputs, r.stats, r.skill, r.start), {num: r.num, hp, maxHp: hp}); });
   for (const e of [g.player, ...g.bots]){ if (e.stats.startCloak) e.fx.cloak = 120; if (e.stats.startShield) e.shield = 1; }
   g.state = 'play';
   emit(g, {type: 'loopStart', loop: g.loop});
