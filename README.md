@@ -2,7 +2,7 @@
 
 A top-down shooter played in the dark. Your flashlight is the only way to see, and it's also the easiest way to get seen. Every round you win can leave an **echo** behind: a replay of your last life that walks the same path, shoots at the same moments, and fights for you.
 
-**[▶ Play it in your browser](https://ranirenawe.github.io/echo-blackout/)** (desktop, mouse and keyboard)
+**[▶ Play it in your browser](https://ranirenawe.github.io/echo-blackout/)** (desktop, mouse and keyboard) · [Patch notes](PATCH_NOTES.md)
 
 ![Gameplay: a loop in Blackout mode with two of my echoes and a flare drop](docs/media/gameplay.gif)
 
@@ -189,7 +189,8 @@ Dev builds expose a few test hooks (`window.__dbg`, `window.__autopilot`) and an
 - [x] Server with guest accounts and server-side progress (shop, skill tree, rewards)
 - [x] Online match server: matchmaking with bot fill, server-run simulation, fog of war enforced on the server
 - [x] Online play in the browser: Find match, queue, client prediction, reconciliation and interpolation
-- [ ] Put the server online (Render + Neon) so the live site has online play
+- [x] Put the server online (Render + Neon) so the live site has online play
+- [x] Card tiers and new effects
 - [ ] Sign in with Google, then email + password
 - [ ] Tutorial for the first match
 - [ ] Graphics quality setting for low-end laptops
