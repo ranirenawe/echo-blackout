@@ -7,7 +7,7 @@ import type { Profile } from '../../shared/types';
 import { PROFILE, setProfileSource } from '../core/profile';
 import { setProgressBackend } from '../core/progressStore';
 import { useSocket } from '../game/online';
-import { watchQueueErrors } from '../ui/queue';
+import { watchQueue } from '../ui/queue';
 import { Api, localTokenStore, type Me } from './api';
 import { SERVER_URL, wsUrlFor } from './config';
 import { GameSocket } from './socket';
@@ -34,7 +34,7 @@ export async function startSession(onChange: () => void){
     const sock = new GameSocket(wsUrlFor(SERVER_URL), () => api.token);
     session.sock = sock;
     useSocket(sock);
-    watchQueueErrors(sock);
+    watchQueue(sock);
   } catch {
     session.status = 'unavailable';                // play offline; online shows as unavailable
   }

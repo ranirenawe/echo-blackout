@@ -24,6 +24,9 @@
 ### Fair play
 - New lasting effects from enemies, such as casings and afterimages, are drawn under the darkness: you only see them where light falls. A cloaked enemy leaves no afterimages.
 
+### Fixes
+- Find match no longer gets stuck if you press it before the connection is ready, or if the connection drops while you are queueing.
+
 ## 2.0: Online (9 December 2026)
 
 - **Online matches.** Press Find match to play real people. Bots fill empty places after 15 seconds.

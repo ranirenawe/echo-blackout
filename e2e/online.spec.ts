@@ -82,3 +82,17 @@ test('the upgrade cards stay up for the whole pick phase online', async ({ page 
   await expect(page.locator('#pick')).toHaveClass(/hidden/, { timeout: 10_000 });
   await expect.poll(async () => (await match(page))?.state, { timeout: 10_000 }).toBe('play');
 });
+
+test('Find match works even when pressed before the connection is ready', async ({ page }) => {
+  await page.addInitScript(() => {                                   // the first game connection fails, so the socket has to retry
+    const Real = window.WebSocket; let first = true;
+    window.WebSocket = class extends Real { constructor(u: string | URL, p?: string | string[]){ if (String(u).endsWith('/play') && first){ first = false; super('ws://127.0.0.1:9/none'); } else super(u, p); } } as typeof WebSocket;
+  });
+  await page.goto('/');
+  await guestName(page);
+  await page.click('[data-act=find]');
+  await expect(page.locator('#queueErr')).toHaveText('', { timeout: 8000 });
+  await expect(page.locator('#queueTime')).not.toHaveText('0:00', { timeout: 5000 });
+  await page.click('#queueCancel');
+  await expect(page.locator('#queue')).toHaveClass(/hidden/);
+});
